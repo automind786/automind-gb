@@ -1,0 +1,91 @@
+name: Agent Self Update
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 3 * * 1"
+
+concurrency:
+  group: agent-self-update
+
+permissions:
+  contents: read
+
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Propose an improvement
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GEMINI_FALLBACK_MODEL: ${{ vars.GEMINI_FALLBACK_MODEL }}
+        run: python -u self_update.py
+      - id: check
+        run: |
+          if [ -f agent_out/agent_runner.py ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.check.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: candidate
+          path: agent_out/agent_runner.py
+
+  test:
+    needs: propose
+    if: needs.propose.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          name: candidate
+          path: ${{ runner.temp }}/candidate
+      - name: Offline self-test (no API key here)
+        run: |
+          cp "$RUNNER_TEMP/candidate/agent_runner.py" agent_runner.py
+          set -o pipefail
+          python selftest.py | tee result.txt
+          grep -q "^SELFTEST PASSED" result.txt
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: candidate
+          path: ${{ runner.temp }}/candidate
+      - name: Push to a review branch
+        env:
+          BASE: ${{ github.ref_name }}
+        run: |
+          if git ls-remote --heads origin 'agent/self-update-*' | grep -q .; then
+            echo "An update is already waiting for review. Merge or delete that branch first." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="agent/self-update-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          cp "$RUNNER_TEMP/candidate/agent_runner.py" agent_runner.py
+          git add agent_runner.py
+          git commit -m "agent: proposed self-update [skip ci]"
+          git push origin "$branch"
+          echo "Review: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${BASE}...${branch}" >> "$GITHUB_STEP_SUMMARY"

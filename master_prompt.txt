@@ -1,0 +1,32 @@
+# Lines starting with # are notes for you; the agent ignores them.
+# Write in English or Hinglish. Delete the sample and write your own idea.
+# Saving (committing) this file starts the agent.
+
+PROJECT TYPE:
+Static web app
+# Other options: Godot 4 game | Android app (Kotlin)
+
+PROJECT NAME:
+Mizaan Budget
+
+GOAL:
+A small offline budget tracker that works well on a phone.
+
+FEATURES (most important first):
+1. Add income and expense entries with amount, category and date.
+2. Show total income, total expense and balance.
+3. Delete an entry, with a confirm step.
+4. Save data in localStorage.
+5. Dark mode that follows the phone setting.
+
+RULES:
+- Plain HTML, CSS and JavaScript. No frameworks, no build step.
+- Files: index.html, style.css, app.js
+
+DONE WHEN:
+- Opening index.html in a browser works with no console errors.
+
+# Godot example:
+#   PROJECT TYPE: Godot 4 game
+#   GOAL: Top-down city game "Mizaan City", GDScript only, touch controls,
+#         placeholder shapes (ColorRect/Polygon2D) instead of image files.

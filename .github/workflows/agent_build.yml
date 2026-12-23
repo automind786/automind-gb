@@ -1,0 +1,125 @@
+name: Agent Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_command:
+        description: "Build/test command (empty = auto-detect)"
+        required: false
+        default: ""
+      enable_search:
+        description: "Use Google Search on stubborn errors"
+        type: boolean
+        default: false
+  push:
+    paths:
+      - master_prompt.txt
+
+concurrency:
+  group: agent-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.8-stable"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      status: ${{ steps.agent.outputs.status }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install Godot (only for Godot projects)
+        run: |
+          if find . -name project.godot | grep -q . || grep -v '^#' master_prompt.txt | grep -qi godot; then
+            name="Godot_v${GODOT_VERSION}_linux.x86_64"
+            curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${name}.zip"
+            unzip -q /tmp/godot.zip -d /tmp/godot
+            sudo install "/tmp/godot/${name}" /usr/local/bin/godot
+            godot --version
+          fi
+
+      - name: Run agent
+        id: agent
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GEMINI_FALLBACK_MODEL: ${{ vars.GEMINI_FALLBACK_MODEL }}
+          BUILD_COMMAND: ${{ inputs.build_command }}
+          ENABLE_SEARCH: ${{ inputs.enable_search }}
+        run: python -u agent_runner.py
+
+      - name: Create patch
+        run: |
+          git add -f --pathspec-from-file=agent_out/changed.txt
+          git diff --cached --binary > agent_out/changes.patch
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agent-patch
+          path: agent_out/changes.patch
+
+      - name: Upload APK (if one was built)
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: "**/build/outputs/apk/**/*.apk"
+          if-no-files-found: ignore
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: agent-patch
+          path: ${{ runner.temp }}/agent
+
+      - name: Commit and push
+        env:
+          STATUS: ${{ needs.build.outputs.status }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          patch="$RUNNER_TEMP/agent/changes.patch"
+          [ -s "$patch" ] || { echo "Nothing to commit"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git apply --index --binary \
+            --exclude='.github/*' --exclude='agent_runner.py' \
+            --exclude='requirements.txt' --exclude='master_prompt.txt' "$patch"
+          git diff --cached --quiet && { echo "Nothing to commit"; exit 0; }
+          git commit -m "agent: run ${GITHUB_RUN_NUMBER} (${STATUS}) [skip ci]"
+          if [ "$STATUS" = "success" ] || [[ "$BRANCH" == agent/* ]]; then
+            git pull --rebase origin "$BRANCH"
+            git push origin "HEAD:$BRANCH"
+          else
+            git push origin "HEAD:refs/heads/agent/wip-${GITHUB_RUN_ID}"
+            echo "Unfinished work pushed to agent/wip-${GITHUB_RUN_ID}" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Report result
+        env:
+          STATUS: ${{ needs.build.outputs.status }}
+        run: |
+          echo "Agent status: $STATUS"
+          [ "$STATUS" = "success" ]
