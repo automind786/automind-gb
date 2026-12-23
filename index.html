@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="description" content="Mizaan Budget - A lightweight, offline mobile budget tracker">
+  <meta name="theme-color" content="#10b981" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
+  <title>Mizaan Budget</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v18M3 9l9-6 9 6M3 9a5 5 0 0 0 10 0M11 9a5 5 0 0 0 10 0M6 21h12" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Mizaan Budget</h1>
+          <p class="brand-subtitle">Smart Balance Tracker</p>
+        </div>
+      </div>
+      <div class="status-pill" title="Works completely offline">Offline Ready</div>
+    </header>
+
+    <main class="main-content">
+      <!-- Balance Overview Cards -->
+      <section class="overview-section" aria-label="Financial Summary">
+        <div class="card balance-card">
+          <span class="card-label">Total Balance</span>
+          <div class="balance-amount" id="totalBalance">$0.00</div>
+          <div class="balance-indicator" id="balanceStatus">Balanced</div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="card stat-card income-stat">
+            <div class="stat-header">
+              <span class="stat-icon" aria-hidden="true">↓</span>
+              <span class="card-label">Income</span>
+            </div>
+            <div class="stat-amount" id="totalIncome">$0.00</div>
+          </div>
+
+          <div class="card stat-card expense-stat">
+            <div class="stat-header">
+              <span class="stat-icon" aria-hidden="true">↑</span>
+              <span class="card-label">Expense</span>
+            </div>
+            <div class="stat-amount" id="totalExpense">$0.00</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Add Transaction Form -->
+      <section class="card form-section" aria-labelledby="form-heading">
+        <h2 id="form-heading" class="section-title">New Entry</h2>
+        <form id="transactionForm" novalidate>
+          <div class="form-group type-selector" role="radiogroup" aria-label="Transaction Type">
+            <label class="type-btn">
+              <input type="radio" name="type" value="income" id="typeIncome">
+              <span class="type-label income-btn">
+                <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true">
+                  <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v7.586l2.293-2.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 111.414-1.414L9 11.586V4a1 1 0 011-1z" clip-rule="evenodd"/>
+                </svg>
+                Income
+              </span>
+            </label>
+            <label class="type-btn">
+              <input type="radio" name="type" value="expense" id="typeExpense" checked>
+              <span class="type-label expense-btn">
+                <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true">
+                  <path fill-rule="evenodd" d="M10 17a1 1 0 01-1-1V8.414L6.707 10.707a1 1 0 01-1.414-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 8.414V16a1 1 0 01-1 1z" clip-rule="evenodd"/>
+                </svg>
+                Expense
+              </span>
+            </label>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="amount">Amount ($)</label>
+              <div class="input-wrapper">
+                <span class="input-prefix" aria-hidden="true">$</span>
+                <input 
+                  type="number" 
+                  id="amount" 
+                  name="amount" 
+                  step="0.01" 
+                  min="0.01" 
+                  placeholder="0.00" 
+                  inputmode="decimal" 
+                  required
+                >
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="date">Date</label>
+              <input 
+                type="date" 
+                id="date" 
+                name="date" 
+                required
+              >
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="category">Category</label>
+            <select id="category" name="category" required>
+              <!-- Options populated dynamically based on type -->
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="note">Note / Description <span class="optional-tag">(Optional)</span></label>
+            <input 
+              type="text" 
+              id="note" 
+              name="note" 
+              maxlength="60" 
+              placeholder="e.g. Groceries, Freelance, Coffee"
+            >
+          </div>
+
+          <button type="submit" class="submit-btn" id="submitBtn">
+            <span>Add Transaction</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- Transactions History List -->
+      <section class="card history-section" aria-labelledby="history-heading">
+        <div class="history-header">
+          <h2 id="history-heading" class="section-title">Transactions</h2>
+          <span class="history-count" id="historyCount">0 entries</span>
+        </div>
+
+        <div id="emptyState" class="empty-state">
+          <div class="empty-icon" aria-hidden="true">📋</div>
+          <p class="empty-title">No transactions yet</p>
+          <p class="empty-subtitle">Add your first income or expense above to start tracking your balance.</p>
+        </div>
+
+        <ul class="transaction-list" id="transactionList" aria-live="polite">
+          <!-- Dynamically populated entries -->
+        </ul>
+      </section>
+    </main>
+
+    <!-- Accessible Confirmation Dialog -->
+    <dialog id="deleteDialog" class="modal-dialog">
+      <div class="modal-box">
+        <div class="modal-header">
+          <div class="modal-icon warning" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/>
+            </svg>
+          </div>
+          <h3 class="modal-title">Delete Entry</h3>
+        </div>
+        <div class="modal-body">
+          <p>Are you sure you want to remove this transaction?</p>
+          <div class="modal-entry-preview" id="deleteEntryPreview"></div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="cancelDeleteBtn">Cancel</button>
+          <button type="button" class="btn btn-danger" id="confirmDeleteBtn">Delete</button>
+        </div>
+      </div>
+    </dialog>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
