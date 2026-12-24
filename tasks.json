@@ -1,12 +1,12 @@
 {
-  "prompt_hash": "227f1cc030d5f266",
-  "project_type": "static-web",
-  "summary": "Create Mizaan Budget, a mobile-first offline budget tracker using vanilla HTML, CSS, and JavaScript with localStorage persistence, income/expense tracking, balance summaries, confirmation modal for deletion, and automatic dark mode support.",
+  "prompt_hash": "405d8d5df7d9c89a",
+  "project_type": "web",
+  "summary": "Create AutoMind Demo Calc, a mobile-friendly single-page web calculator with clean dark theme, large touch buttons, basic arithmetic operations, clear, backspace, and a footer badge.",
   "tasks": [
     {
       "id": 1,
       "file": "index.html",
-      "description": "Create the mobile-optimized semantic HTML layout for Mizaan Budget including viewport meta tags, header, financial overview cards (balance, total income, total expense), transaction creation form (type toggle, amount, category, date, note), transaction list section, and an accessible confirmation modal for deleting entries.",
+      "description": "Construct semantic HTML5 layout for AutoMind Demo Calc with responsive viewport meta tags. Include the calculator shell, dual-line display (secondary line for history/expression and primary line for current value), keypad grid featuring Clear (C), Backspace (⌫), operations (+, -, ×, ÷), decimal, numbers (0-9), and equals (=). Include a bottom badge with text 'Built by AutoMind Agent'. Link style.css and app.js.",
       "depends_on": [],
       "status": "completed",
       "error_log": ""
@@ -14,7 +14,7 @@
     {
       "id": 2,
       "file": "style.css",
-      "description": "Create the mobile-first stylesheet with CSS variables for light and dark themes using @media (prefers-color-scheme: dark), card designs, input controls, responsive typography, transaction badge colors, floating action/clean submit buttons, and modal dialog overlay styles.",
+      "description": "Design a clean, sleek dark theme with modern typography, dark neutral backgrounds (#0f1117, #1a1d26), high-contrast text, and distinct styling for operator and action buttons. Provide a mobile-first CSS grid layout with large touch targets (min 56px height), responsive scaling for small phone screens, active button press states, display overflow scrolling/ellipsis, and subtle badge styling.",
       "depends_on": [
         "index.html"
       ],
@@ -24,7 +24,7 @@
     {
       "id": 3,
       "file": "app.js",
-      "description": "Implement vanilla JavaScript logic to handle data storage in localStorage, dynamic category suggestions by transaction type, form validation and submission, recalculation and formatting of balance/income/expense totals, deletion confirmation dialog workflow, and initial loading of stored entries.",
+      "description": "Implement vanilla JavaScript calculator logic supporting addition, subtraction, multiplication, and division with floating point precision formatting and division-by-zero handling. Implement Clear (C), Backspace (delete last character), decimal point validation, expression chaining, screen updates, click handling, and keyboard event support (keys 0-9, +, -, *, /, Enter, Backspace, Escape).",
       "depends_on": [
         "index.html",
         "style.css"
