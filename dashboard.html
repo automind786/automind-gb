@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.github.com">
+<title>AutoMind Studio</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;background:#0b0f17;color:#e6edf3;font:15px system-ui,sans-serif;max-width:640px;margin-inline:auto}
+section{background:#141b26;border:1px solid #243044;border-radius:14px;padding:14px;margin-bottom:12px}
+h1{font-size:20px}h2{font-size:16px;margin:0 0 6px}
+input,select,textarea,button,.btn{width:100%;margin-top:8px;padding:12px;border-radius:10px;border:1px solid #2d3a50;background:#0e1420;color:inherit;font:inherit}
+button,.btn{display:block;text-align:center;text-decoration:none;background:#2563eb;border:0;font-weight:600}
+button.alt,.btn.alt{background:#253149}button:disabled{opacity:.5}
+.row{display:flex;gap:8px}
+small{color:#8b9bb4}a{color:#7cb0ff}
+#toast{position:fixed;left:12px;right:12px;bottom:14px;padding:12px;border-radius:10px;background:#334155;display:none;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<h1>⚡ AutoMind Studio</h1>
+
+<section>
+  <h2>GitHub Token</h2>
+  <small>Fine-grained token, sirf automind-gb repo: Contents + Actions (Read and write).</small>
+  <input id="token" type="password" placeholder="github_pat_… (sirf pehli baar)" autocomplete="off">
+  <input id="pin" type="password" placeholder="PIN / passphrase (8+ characters)" autocomplete="off">
+  <div class="row"><button id="save">Save</button><button id="unlock" class="alt">Unlock</button><button id="clear" class="alt">Clear</button></div>
+  <small id="auth"></small>
+</section>
+
+<section>
+  <h2>Prompt Builder</h2>
+  <input id="name" placeholder="App Name" maxlength="40">
+  <input id="pkg" placeholder="com.automind.generated">
+  <select id="target"><option value="apk">Web + Android APK</option><option value="web">Web Only</option></select>
+  <textarea id="prompt" rows="9" placeholder="Apna app idea detail mein likhein…"></textarea>
+  <button id="build">🚀 Build</button>
+</section>
+
+<section>
+  <h2>Live Status</h2>
+  <div id="agent">Agent Build: —</div>
+  <div id="apk">APK: —</div>
+  <button id="refresh" class="alt">Refresh</button>
+</section>
+
+<section>
+  <h2>Preview &amp; Download</h2>
+  <a class="btn" href="https://automind786.github.io/automind-gb/" target="_blank" rel="noopener">🌐 Live App</a>
+  <a class="btn" href="https://github.com/automind786/automind-gb/releases/download/latest-apk/automind-app.apk">📱 Latest APK</a>
+  <small id="release"></small>
+  <button id="patch" class="alt">📦 Latest agent-patch</button>
+  <a class="btn alt" href="https://github.com/automind786/automind-gb/archive/refs/heads/main.zip">🗂 Repo ZIP</a>
+  <button id="apkonly" class="alt">Sirf APK dobara banao</button>
+</section>
+<div id="toast"></div>
+
+<script>
+const REPO = "automind786/automind-gb", KEY = "automind_token_v1";
+const $ = id => document.getElementById(id);
+let token = "", timer, toastTimer;
+
+function toast(msg, bad) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.style.background = bad ? "#b91c1c" : "#15803d";
+  t.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.style.display = "none", 6000);
+}
+
+async function api(path, opts = {}) {
+  if (!token) throw new Error("Pehle token Save ya Unlock karein");
+  const res = await fetch(`https://api.github.com/repos/${REPO}${path}`, {
+    ...opts, cache: "no-store",
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" }
+  });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(`GitHub ${res.status}: ${data.message || "request failed"}`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+// ---------- token encryption ----------
+const b64 = bytes => btoa(Array.from(bytes, b => String.fromCharCode(b)).join(""));
+const unb64 = text => Uint8Array.from(atob(text.replace(/\s/g, "")), c => c.charCodeAt(0));
+
+async function pinKey(pin, salt) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+
+async function saveToken() {
+  const value = $("token").value.trim(), pin = $("pin").value;
+  if (!value || pin.length < 8) throw new Error("Token aur 8+ character PIN dono chahiye");
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await pinKey(pin, salt), new TextEncoder().encode(value));
+  localStorage.setItem(KEY, JSON.stringify({ salt: b64(salt), iv: b64(iv), data: b64(new Uint8Array(data)) }));
+  connected(value, "Token save ho gaya");
+}
+
+async function unlock() {
+  const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+  if (!saved) throw new Error("Koi saved token nahi hai");
+  let plain;
+  try {
+    plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(saved.iv) },
+      await pinKey($("pin").value, unb64(saved.salt)), unb64(saved.data));
+  } catch { throw new Error("Galat PIN"); }
+  connected(new TextDecoder().decode(plain), "Unlock ho gaya");
+}
+
+function connected(value, msg) {
+  token = value;
+  $("token").value = $("pin").value = "";
+  $("auth").textContent = "✅ Connected";
+  toast(msg);
+  poll();
+}
+
+// ---------- build ----------
+async function putFile(path, text, message) {
+  let sha, old;
+  try {
+    const file = await api(`/contents/${path}?ref=main`);
+    sha = file.sha;
+    old = new TextDecoder().decode(unb64(file.content));
+  } catch (e) { if (e.status !== 404) throw e; }
+  if (old === text) return false;
+  await api(`/contents/${path}`, { method: "PUT", body: JSON.stringify({
+    message, sha, branch: "main", content: b64(new TextEncoder().encode(text)) }) });
+  return true;
+}
+
+const dispatch = (file, inputs) => api(`/actions/workflows/${file}/dispatches`,
+  { method: "POST", body: JSON.stringify({ ref: "main", inputs }) });
+
+function settings() {
+  const name = $("name").value.trim(), pkg = $("pkg").value.trim() || "com.automind.generated";
+  if (!name) throw new Error("App Name likhein");
+  if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(pkg)) throw new Error("Package ID galat hai, jaise com.automind.notes");
+  return { name, pkg };
+}
+
+async function build() {
+  const { name, pkg } = settings(), idea = $("prompt").value.trim();
+  if (!idea) throw new Error("Prompt khali hai");
+  const config = JSON.stringify({ app_name: name, package_id: pkg, target: $("target").value }, null, 2) + "\n";
+  // agent_runner.py drops lines that start with "#", so indent the user's ones
+  const prompt = `PROJECT TYPE: Static web app
+PROJECT NAME: ${name}
+
+REQUEST:
+${idea.replace(/^#/gm, " #")}
+
+RULES:
+- Plain HTML, CSS and JavaScript in index.html, style.css and app.js.
+- Mobile first, works offline, no CDN links, relative paths only.
+- Do not create or change dashboard.html or app_config.json.
+`;
+  await putFile("app_config.json", config, "studio: update app config");
+  const changed = await putFile("master_prompt.txt", prompt, "studio: new build request");
+  // A changed prompt starts the workflow by itself; dispatching too would run it twice.
+  if (!changed) await dispatch("agent_build.yml", {});
+  toast("Build shuru ho gaya");
+  setTimeout(poll, 5000);
+}
+
+// ---------- status ----------
+const latest = async file => (await api(`/actions/workflows/${file}/runs?per_page=1`)).workflow_runs[0];
+
+async function show(id, label, file) {
+  const box = $(id);
+  try {
+    const run = await latest(file);
+    if (!run) { box.textContent = `${label}: abhi koi run nahi`; return false; }
+    const busy = run.status !== "completed";
+    let step = "";
+    if (busy) {
+      const { jobs } = await api(`/actions/runs/${run.id}/jobs`);
+      const job = jobs.find(j => j.status === "in_progress");
+      const s = job && job.steps.find(x => x.status === "in_progress");
+      if (s) step = ` → ${s.name}`;
+    }
+    const icon = busy ? "⏳" : { success: "✅", failure: "❌", skipped: "⏭" }[run.conclusion] || "⚠️";
+    const link = document.createElement("a");
+    link.href = run.html_url; link.target = "_blank"; link.rel = "noopener"; link.textContent = "logs";
+    box.textContent = `${icon} ${label} #${run.run_number}: ${busy ? run.status : run.conclusion}${step} · ${new Date(run.created_at).toLocaleTimeString()} · `;
+    box.append(link);
+    return busy;
+  } catch (e) { box.textContent = `${label}: ${e.message}`; return false; }
+}
+
+async function poll() {
+  clearTimeout(timer);
+  if (!token) return;
+  const busy = await Promise.all([show("agent", "Agent Build", "agent_build.yml"), show("apk", "APK", "build_apk.yml")]);
+  try {
+    const asset = (await api("/releases/tags/latest-apk")).assets.find(a => a.name === "automind-app.apk");
+    if (asset) $("release").textContent = `APK bana: ${new Date(asset.updated_at).toLocaleString()} (${(asset.size / 1048576).toFixed(1)} MB)`;
+  } catch { $("release").textContent = "Abhi koi APK release nahi"; }
+  clearTimeout(timer);
+  timer = setTimeout(poll, busy.some(Boolean) ? 15000 : 60000);
+}
+
+async function openPatch() {
+  const { artifacts } = await api("/actions/artifacts?name=agent-patch&per_page=1");
+  const a = artifacts[0];
+  if (!a || a.expired) throw new Error("Koi agent-patch artifact nahi mila");
+  location.href = `https://github.com/${REPO}/actions/runs/${a.workflow_run.id}/artifacts/${a.id}`;
+}
+
+// ---------- events ----------
+function on(id, fn) {
+  $(id).onclick = async () => {
+    $(id).disabled = true;
+    try { await fn(); } catch (e) { toast(e.message, true); }
+    $(id).disabled = false;
+  };
+}
+on("save", saveToken);
+on("unlock", unlock);
+on("clear", () => { localStorage.removeItem(KEY); token = ""; clearTimeout(timer); $("auth").textContent = ""; toast("Token hata diya"); });
+on("build", build);
+on("refresh", poll);
+on("patch", openPatch);
+on("apkonly", async () => {
+  const { name, pkg } = settings();
+  await dispatch("build_apk.yml", { app_name: name, package_id: pkg });
+  toast("APK build shuru");
+  setTimeout(poll, 5000);
+});
+
+for (const id of ["name", "pkg", "target", "prompt"]) {
+  $(id).value = localStorage.getItem("draft_" + id) || $(id).value;
+  $(id).oninput = () => localStorage.setItem("draft_" + id, $(id).value);
+}
+</script>
+</body>
+</html>
