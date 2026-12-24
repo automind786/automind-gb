@@ -2,247 +2,428 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.github.com">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https: http://localhost:* http://127.0.0.1:*; frame-src https:">
 <title>AutoMind Studio</title>
 <style>
-:root{color-scheme:dark}
+:root{color-scheme:dark;--bg:#0d1117;--card:#161b22;--line:#30363d;--fg:#e6edf3;--mute:#8b949e;--blue:#2f81f7;--green:#238636;--red:#da3633;--yellow:#d29922}
 *{box-sizing:border-box}
-body{margin:0;padding:14px;background:#0b0f17;color:#e6edf3;font:15px system-ui,sans-serif;max-width:640px;margin-inline:auto}
-section{background:#141b26;border:1px solid #243044;border-radius:14px;padding:14px;margin-bottom:12px}
-h1{font-size:20px}h2{font-size:16px;margin:0 0 6px}
-input,select,textarea,button,.btn{width:100%;margin-top:8px;padding:12px;border-radius:10px;border:1px solid #2d3a50;background:#0e1420;color:inherit;font:inherit}
-button,.btn{display:block;text-align:center;text-decoration:none;background:#2563eb;border:0;font-weight:600}
-button.alt,.btn.alt{background:#253149}button:disabled{opacity:.5}
-.row{display:flex;gap:8px}
-small{color:#8b9bb4}a{color:#7cb0ff}
-#toast{position:fixed;left:12px;right:12px;bottom:14px;padding:12px;border-radius:10px;background:#334155;display:none;white-space:pre-wrap}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif}
+header,nav{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);background:var(--card)}
+header{padding:calc(8px + env(safe-area-inset-top)) 12px 8px}header span{margin-left:auto;font-size:12px;color:var(--mute)}
+nav{overflow-x:auto;flex:none;padding:0 6px}
+nav button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;white-space:nowrap}
+nav button.on{border-bottom-color:var(--blue);font-weight:600}
+main{flex:1;min-height:0;overflow:auto;padding:12px;width:100%;max-width:760px;margin:auto}
+input,select,textarea,button,a.btn{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;text-decoration:none;display:inline-block}
+input,select,textarea{width:100%;margin:4px 0}button,a.btn{background:#21262d;cursor:pointer}
+button.go{background:var(--green)}button.on{border-color:var(--blue)}button:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--blue)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;overflow-wrap:anywhere}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0}
+.mute{color:var(--mute);font-size:12px}h3{margin:0 0 6px;font-size:15px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mute);margin-right:5px}
+.ok{background:var(--green)}.bad{background:var(--red)}.wait{background:var(--yellow)}
+#chat{display:flex;flex-direction:column;height:100%}#log{flex:1;min-height:80px;overflow:auto}
+.msg{max-width:88%;padding:9px 12px;border-radius:12px;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line)}
+.me{margin-left:auto;background:#1f3a5f;width:fit-content}
+.chips{display:flex;gap:6px;overflow-x:auto;flex:none;padding:4px 0}.chips button{white-space:nowrap;border-radius:20px;padding:5px 11px}
+iframe{width:100%;height:65vh;border:1px solid var(--line);border-radius:10px;background:#fff;display:block;margin:auto}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:11px;border-radius:8px;display:none;z-index:9}
 </style>
 </head>
 <body>
-<h1>⚡ AutoMind Studio</h1>
-
-<section>
-  <h2>GitHub Token</h2>
-  <small>Fine-grained token, sirf automind-gb repo: Contents + Actions (Read and write).</small>
-  <input id="token" type="password" placeholder="github_pat_… (sirf pehli baar)" autocomplete="off">
-  <input id="pin" type="password" placeholder="PIN / passphrase (8+ characters)" autocomplete="off">
-  <div class="row"><button id="save">Save</button><button id="unlock" class="alt">Unlock</button><button id="clear" class="alt">Clear</button></div>
-  <small id="auth"></small>
-</section>
-
-<section>
-  <h2>Prompt Builder</h2>
-  <input id="name" placeholder="App Name" maxlength="40">
-  <input id="pkg" placeholder="com.automind.generated">
-  <select id="target"><option value="apk">Web + Android APK</option><option value="web">Web Only</option><option value="apk_only">APK Only</option></select>
-  <textarea id="prompt" rows="9" placeholder="Apna app idea detail mein likhein…"></textarea>
-  <button id="build">🚀 Build</button>
-</section>
-
-<section>
-  <h2>Live Status</h2>
-  <div id="agent">Agent Build: —</div>
-  <div id="apk">APK: —</div>
-  <button id="refresh" class="alt">Refresh</button>
-</section>
-
-<section>
-  <h2>Preview &amp; Download</h2>
-  <a class="btn" href="https://automind786.github.io/automind-gb/" target="_blank" rel="noopener">🌐 Live App</a>
-  <a class="btn" href="https://github.com/automind786/automind-gb/releases/download/latest-apk/automind-app.apk">📱 Latest APK</a>
-  <small id="release"></small>
-  <button id="patch" class="alt">📦 Latest agent-patch</button>
-  <a class="btn alt" href="https://github.com/automind786/automind-gb/archive/refs/heads/main.zip">🗂 Repo ZIP</a>
-  <button id="apkonly" class="alt">Sirf APK dobara banao</button>
-</section>
-<div id="toast"></div>
-
+<header><b>🧠 AutoMind Studio</b><span id="repo"></span><span id="status"></span></header>
+<nav id="tabs"></nav>
+<main id="view"></main>
+<div id="toast" role="status"></div>
 <script>
-const REPO = "automind786/automind-gb", KEY = "automind_token_v1";
+"use strict";
 const $ = id => document.getElementById(id);
-let token = "", timer, toastTimer;
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem("am2_" + k)) ?? d; } catch { return d; } };
+const store = (k, v) => localStorage.setItem("am2_" + k, JSON.stringify(v));
+let cfg = { owner: "automind786", name: "automind-gb", branch: "main", pkg: "com.automind.generated", ...load("cfg", {}) };
+let form = { app: "", target: "both", mode: "auto", ...load("form", {}) };
+let chat = load("chat", []), vault = { token: "", apis: [] }, pin = "", health = {};
+let tab = "chat", busy = false, runFilter = "all", auto = true, watch = load("watch", null), toastTimer;
 
-function toast(msg, bad) {
+const KINDS = {
+  "Google Gemini": ["gemini", "https://generativelanguage.googleapis.com/v1beta", "gemini-3.8-flash"],
+  "OpenAI / compatible": ["openai", "https://api.openai.com/v1", ""],
+  "Anthropic Claude": ["anthropic", "https://api.anthropic.com/v1", "claude-sonnet-5-6"],
+  "OpenRouter": ["openai", "https://openrouter.ai/api/v1", "openrouter/auto"],
+  "Groq": ["openai", "https://api.groq.com/openai/v1", ""],
+  "Custom base URL": ["openai", "", ""]
+};
+const ROLES = ["All-Rounder", "Planner / Architect", "Coder", "Reviewer / Fixer"];
+
+// ---------- DOM helpers (text is never parsed as HTML) ----------
+function h(tag, props = {}, ...kids) {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...kids.flat().filter(k => k !== null && k !== false && k !== undefined));
+  return el;
+}
+function toast(text, bad) {
   const t = $("toast");
-  t.textContent = msg;
-  t.style.background = bad ? "#b91c1c" : "#15803d";
-  t.style.display = "block";
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.style.display = "none", 6000);
+  t.textContent = text; t.style.background = bad ? "var(--red)" : "var(--green)"; t.style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = "none", 5000);
 }
+const guard = fn => async e => {
+  const b = e?.currentTarget;
+  if (b?.tagName === "BUTTON") b.disabled = true;
+  try { await fn(e); } catch (err) { toast(err.message, true); }
+  if (b) b.disabled = false;
+};
+const btn = (text, fn, cls = "") => h("button", { className: cls, onclick: guard(fn) }, text);
+const link = (text, href) => h("a", { className: "btn", href, target: "_blank", rel: "noopener noreferrer" }, text);
+const card = (...kids) => h("div", { className: "card" }, ...kids);
+const dot = c => h("i", { className: "dot " + c });
+const ago = d => { const s = (Date.now() - new Date(d)) / 1000; return s < 90 ? `${Math.round(s)}s ago` : s < 5400 ? `${Math.round(s / 60)}m ago` : s < 129600 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86400)}d ago`; };
+const repoUrl = () => `https://github.com/${cfg.owner}/${cfg.name}`;
+const liveUrl = () => `https://${cfg.owner}.github.io/${cfg.name}/`;
+const apkUrl = () => `${repoUrl()}/releases/download/latest-apk/automind-app.apk`;
 
-async function api(path, opts = {}) {
-  if (!token) throw new Error("Pehle token Save ya Unlock karein");
-  const res = await fetch(`https://api.github.com/repos/${REPO}${path}`, {
-    ...opts, cache: "no-store",
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" }
-  });
-  if (res.status === 204) return null;
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(`GitHub ${res.status}: ${data.message || "request failed"}`);
-    err.status = res.status;
-    throw err;
-  }
-  return data;
+// ---------- encrypted vault ----------
+const b64 = a => btoa(Array.from(a, c => String.fromCharCode(c)).join(""));
+const unb64 = s => Uint8Array.from(atob(s.replace(/\s/g, "")), c => c.charCodeAt(0));
+async function derive(pass, salt) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
-
-// ---------- token encryption ----------
-const b64 = bytes => btoa(Array.from(bytes, b => String.fromCharCode(b)).join(""));
-const unb64 = text => Uint8Array.from(atob(text.replace(/\s/g, "")), c => c.charCodeAt(0));
-
-async function pinKey(pin, salt) {
-  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" },
-    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-}
-
-async function saveToken() {
-  const value = $("token").value.trim(), pin = $("pin").value;
-  if (!value || pin.length < 8) throw new Error("Token aur 8+ character PIN dono chahiye");
+async function saveVault() {
+  if (!pin) throw new Error("Pehle APIs tab mein vault unlock karein");
   const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await pinKey(pin, salt), new TextEncoder().encode(value));
-  localStorage.setItem(KEY, JSON.stringify({ salt: b64(salt), iv: b64(iv), data: b64(new Uint8Array(data)) }));
-  connected(value, "Token save ho gaya");
+  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await derive(pin, salt), new TextEncoder().encode(JSON.stringify(vault)));
+  store("vault", { salt: b64(salt), iv: b64(iv), data: b64(new Uint8Array(data)) });
+  header();
+}
+async function unlock(pass) {
+  if (pass.length < 8) throw new Error("PIN kam se kam 8 characters ka ho");
+  const saved = load("vault", null);
+  if (saved) {
+    try {
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(saved.iv) }, await derive(pass, unb64(saved.salt)), unb64(saved.data));
+      vault = JSON.parse(new TextDecoder().decode(plain));
+    } catch { throw new Error("Galat PIN"); }
+  }
+  pin = pass;
+  if (!saved) await saveVault();
 }
 
-async function unlock() {
-  const saved = JSON.parse(localStorage.getItem(KEY) || "null");
-  if (!saved) throw new Error("Koi saved token nahi hai");
-  let plain;
+// ---------- GitHub ----------
+async function gh(path, opts = {}) {
+  if (!vault.token) throw new Error("GitHub token chahiye (APIs tab)");
+  const r = await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.name}${path}`, { ...opts, cache: "no-store", headers: { Authorization: "Bearer " + vault.token, Accept: "application/vnd.github+json" } });
+  if (r.status === 204) return null;
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(`GitHub ${r.status}: ${d.message || "failed"}`), { status: r.status });
+  return d;
+}
+async function getFile(path) {
   try {
-    plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(saved.iv) },
-      await pinKey($("pin").value, unb64(saved.salt)), unb64(saved.data));
-  } catch { throw new Error("Galat PIN"); }
-  connected(new TextDecoder().decode(plain), "Unlock ho gaya");
+    const f = await gh(`/contents/${path}?ref=${encodeURIComponent(cfg.branch)}`);
+    return { sha: f.sha, text: new TextDecoder().decode(unb64(f.content)) };
+  } catch (e) { if (e.status === 404) return { text: null }; throw e; }
 }
-
-function connected(value, msg) {
-  token = value;
-  $("token").value = $("pin").value = "";
-  $("auth").textContent = "✅ Connected";
-  toast(msg);
-  poll();
-}
-
-// ---------- build ----------
-async function putFile(path, text, message) {
-  let sha, old;
-  try {
-    const file = await api(`/contents/${path}?ref=main`);
-    sha = file.sha;
-    old = new TextDecoder().decode(unb64(file.content));
-  } catch (e) { if (e.status !== 404) throw e; }
-  if (old === text) return false;
-  await api(`/contents/${path}`, { method: "PUT", body: JSON.stringify({
-    message, sha, branch: "main", content: b64(new TextEncoder().encode(text)) }) });
+async function putFile(path, text) {
+  const old = await getFile(path);
+  if (old.text === text) return false;
+  await gh(`/contents/${path}`, { method: "PUT", body: JSON.stringify({ message: `studio: update ${path}`, sha: old.sha, branch: cfg.branch, content: b64(new TextEncoder().encode(text)) }) });
   return true;
 }
+const dispatch = (file, inputs = {}) => gh(`/actions/workflows/${file}/dispatches`, { method: "POST", body: JSON.stringify({ ref: cfg.branch, inputs }) });
+const appName = () => form.app.trim() || "AutoMind App";
+const rebuildApk = async () => { await dispatch("build_apk.yml", { app_name: appName(), package_id: cfg.pkg }); toast("APK build shuru"); };
 
-const dispatch = (file, inputs) => api(`/actions/workflows/${file}/dispatches`,
-  { method: "POST", body: JSON.stringify({ ref: "main", inputs }) });
-
-function settings() {
-  const name = $("name").value.trim(), pkg = $("pkg").value.trim() || "com.automind.generated";
-  if (!name) throw new Error("App Name likhein");
-  if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(pkg)) throw new Error("Package ID galat hai, jaise com.automind.notes");
-  return { name, pkg };
-}
-
-async function build() {
-  const { name, pkg } = settings(), idea = $("prompt").value.trim();
-  if (!idea) throw new Error("Prompt khali hai");
-  const config = JSON.stringify({ app_name: name, package_id: pkg, target: $("target").value }, null, 2) + "\n";
-  // agent_runner.py drops lines that start with "#", so indent the user's ones
-  const prompt = `PROJECT TYPE: Static web app
-PROJECT NAME: ${name}
-
-REQUEST:
-${idea.replace(/^#/gm, " #")}
-
-RULES:
-- Plain HTML, CSS and JavaScript in index.html, style.css and app.js.
-- Mobile first, works offline, no CDN links, relative paths only.
-- Do not create or change dashboard.html or app_config.json.
-`;
-  await putFile("app_config.json", config, "studio: update app config");
-  const changed = await putFile("master_prompt.txt", prompt, "studio: new build request");
-  // A changed prompt starts the workflow by itself; dispatching too would run it twice.
-  if (!changed) await dispatch("agent_build.yml", {});
-  toast("Build shuru ho gaya");
-  setTimeout(poll, 5000);
-}
-
-// ---------- status ----------
-const latest = async file => (await api(`/actions/workflows/${file}/runs?per_page=1`)).workflow_runs[0];
-
-async function show(id, label, file) {
-  const box = $(id);
+// ---------- AI router ----------
+async function call(api, prompt, ms = 90000) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
+  const base = api.base.replace(/\/+$/, "");
+  let url, headers = { "Content-Type": "application/json" }, body, pick;
+  if (api.kind === "gemini") {
+    url = `${base}/models/${api.model}:generateContent`; headers["x-goog-api-key"] = api.key;
+    body = { contents: [{ parts: [{ text: prompt }] }] };
+    pick = d => d.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || "").join("");
+  } else if (api.kind === "anthropic") {
+    url = base + "/messages";
+    Object.assign(headers, { "x-api-key": api.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" });
+    body = { model: api.model, max_tokens: 4096, messages: [{ role: "user", content: prompt }] };
+    pick = d => d.content?.map(c => c.text || "").join("");
+  } else {
+    url = base + "/chat/completions";
+    if (api.key) headers.Authorization = "Bearer " + api.key;
+    body = { model: api.model, messages: [{ role: "user", content: prompt }] };
+    pick = d => d.choices?.[0]?.message?.content;
+  }
+  const start = performance.now();
   try {
-    const run = await latest(file);
-    if (!run) { box.textContent = `${label}: abhi koi run nahi`; return false; }
-    const busy = run.status !== "completed";
-    let step = "";
-    if (busy) {
-      const { jobs } = await api(`/actions/runs/${run.id}/jobs`);
-      const job = jobs.find(j => j.status === "in_progress");
-      const s = job && job.steps.find(x => x.status === "in_progress");
-      if (s) step = ` → ${s.name}`;
+    const r = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: ctl.signal });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(`${r.status} ${d.error?.message || r.statusText}`.slice(0, 160)), { status: r.status });
+    const text = pick(d);
+    if (!text) throw new Error("Empty response");
+    health[api.id] = { c: "ok", t: `Working (${Math.round(performance.now() - start)} ms)` };
+    return text;
+  } catch (e) {
+    const s = e.status;
+    health[api.id] = s === 429 ? { c: "wait", t: "Rate limited (429)" } : s >= 500 || e.name === "AbortError" ? { c: "wait", t: s ? `Busy (${s})` : "Timeout" } : { c: "bad", t: e.name === "TypeError" ? "CORS / network error" : e.message };
+    throw e;
+  } finally { clearTimeout(timer); header(); }
+}
+const enabled = () => vault.apis.filter(a => a.on);
+async function route(prompt, role, notes) {
+  const rank = a => (health[a.id]?.c === "bad" ? 4 : health[a.id]?.c === "wait" ? 2 : 0) + (a.role === role ? 0 : 1);
+  for (const api of enabled().sort((a, b) => rank(a) - rank(b))) {
+    try { const text = await call(api, prompt); notes.push(`✓ ${role}: ${api.label}`); return text; }
+    catch { notes.push(`✗ ${api.label}: ${health[api.id].t}, agla API try kar raha hoon`); }
+  }
+  throw new Error("Koi API kaam nahi kar rahi");
+}
+async function makeSpec(request, notes) {
+  if (form.mode === "repo" || !enabled().length) { notes.push("Request seedha repo agent ko bheji ja rahi hai."); return request; }
+  const brief = "You write specs for a coding agent that builds a static mobile web app (index.html, style.css, app.js, no CDN, works offline). Reply with a concise spec only, no code.\n\n";
+  try {
+    let spec = await route(brief + request, "Planner / Architect", notes);
+    if (form.mode === "team") {
+      spec = await route(`${brief}Add exact UI, data model and function behaviour to this plan.\nREQUEST:\n${request}\nPLAN:\n${spec}`, "Coder", notes);
+      spec = await route(`${brief}Review this spec for missing edge cases and contradictions. Return the corrected full spec.\nREQUEST:\n${request}\nSPEC:\n${spec}`, "Reviewer / Fixer", notes);
     }
-    const icon = busy ? "⏳" : { success: "✅", failure: "❌", skipped: "⏭" }[run.conclusion] || "⚠️";
-    const link = document.createElement("a");
-    link.href = run.html_url; link.target = "_blank"; link.rel = "noopener"; link.textContent = "logs";
-    box.textContent = `${icon} ${label} #${run.run_number}: ${busy ? run.status : run.conclusion}${step} · ${new Date(run.created_at).toLocaleTimeString()} · `;
-    box.append(link);
-    return busy;
-  } catch (e) { box.textContent = `${label}: ${e.message}`; return false; }
+    return spec;
+  } catch (e) { notes.push(e.message + ". Original request bhej raha hoon."); return request; }
 }
 
-async function poll() {
-  clearTimeout(timer);
-  if (!token) return;
-  const busy = await Promise.all([show("agent", "Agent Build", "agent_build.yml"), show("apk", "APK", "build_apk.yml")]);
+// ---------- chat and build ----------
+function say(who, text, action) { chat.push({ who, text, action }); chat = chat.slice(-60); store("chat", chat); if (tab === "chat") drawLog(); }
+async function send(text) {
+  text = text.trim();
+  if (!text || busy) return;
+  if (!vault.token) { go("apis"); throw new Error("Pehle vault unlock karke GitHub token save karein"); }
+  const earlier = chat.filter(m => m.who === "me").slice(-5).map(m => "- " + m.text.slice(0, 600)).join("\n");
+  busy = true; say("me", text);
   try {
-    const asset = (await api("/releases/tags/latest-apk")).assets.find(a => a.name === "automind-app.apk");
-    if (asset) $("release").textContent = `APK bana: ${new Date(asset.updated_at).toLocaleString()} (${(asset.size / 1048576).toFixed(1)} MB)`;
-  } catch { $("release").textContent = "Abhi koi APK release nahi"; }
-  clearTimeout(timer);
-  timer = setTimeout(poll, busy.some(Boolean) ? 15000 : 60000);
+    const since = new Date(Date.now() - 60000).toISOString();
+    if (form.target === "apk") {
+      await rebuildApk();
+      watch = { file: "build_apk.yml", since };
+      say("bot", "APK Only: maujooda web files se APK ban rahi hai. Is message ke code badlav lagu nahi honge; badlav ke liye Web target chunein.");
+    } else {
+      say("bot", "Plan bana raha hoon…");
+      const notes = [], spec = await makeSpec(text, notes);
+      const prompt = `PROJECT TYPE: Static web app\nPROJECT NAME: ${appName()}\n\nEARLIER REQUESTS (keep these features):\n${earlier || "- none"}\n\nNEW REQUEST:\n${text}\n\nSPEC:\n${spec}\n\nRULES:\n- index.html, style.css, app.js only, with relative paths. index.html is the app itself and must not redirect to dashboard.html.\n- Improve the existing app; do not remove working features.\n- Never create or change dashboard.html or app_config.json.\n- Build id: ${Date.now()}\n`.replace(/^#/gm, " #");
+      await putFile("app_config.json", JSON.stringify({ app_name: appName(), package_id: cfg.pkg, target: form.target === "web" ? "web" : "apk" }, null, 2) + "\n");
+      await putFile("master_prompt.txt", prompt); // this push starts Agent Build
+      watch = { file: "agent_build.yml", since };
+      say("bot", notes.join("\n") + "\n\nmaster_prompt.txt update ho gaya. Agent Build shuru ho raha hai; result yahin bataunga.");
+    }
+    store("watch", watch);
+  } catch (e) { say("bot", "❌ " + e.message); }
+  finally { busy = false; }
+}
+async function autoFix() {
+  const [log, tasks] = await Promise.all([getFile("agent_log.md"), getFile("tasks.json")]);
+  const detail = ((log.text || "").slice(0, 2500) + "\n" + (tasks.text || "").slice(-2500)).trim();
+  if (!detail) throw new Error("Repo mein agent_log.md / tasks.json nahi mila; Actions tab mein log dekhein");
+  form.target = form.target === "apk" ? "both" : form.target;
+  await send("Fix the errors from the last failed build. Change only what is broken.\n" + detail);
+}
+async function checkWatch() {
+  if (!watch || !vault.token) return;
+  const { workflow_runs } = await gh(`/actions/workflows/${watch.file}/runs?per_page=5`);
+  const run = workflow_runs.filter(r => r.created_at >= watch.since.slice(0, 19) + "Z").pop();
+  if (!run || run.status !== "completed") return;
+  const ok = run.conclusion === "success";
+  watch = null; store("watch", null);
+  say("bot", `${ok ? "✅" : "❌"} ${run.name} #${run.run_number}: ${run.conclusion}\n${run.html_url}`, ok ? "open" : "fix");
+}
+function drawLog() {
+  const box = $("log");
+  if (!box) return;
+  box.replaceChildren(...(chat.length ? chat : [{ who: "bot", text: "Batayein kya banana hai. Baad mein bas likhein, jaise \"add dark mode toggle\"." }]).map(m =>
+    h("div", { className: "msg" + (m.who === "me" ? " me" : "") }, m.text,
+      m.action === "fix" && h("div", {}, btn("🩺 Auto-fix", autoFix, "go")),
+      m.action === "open" && h("div", {}, link("Open app", liveUrl())))));
+  box.scrollTop = box.scrollHeight;
 }
 
-async function openPatch() {
-  const { artifacts } = await api("/actions/artifacts?name=agent-patch&per_page=1");
-  const a = artifacts[0];
-  if (!a || a.expired) throw new Error("Koi agent-patch artifact nahi mila");
-  location.href = `https://github.com/${REPO}/actions/runs/${a.workflow_run.id}/artifacts/${a.id}`;
+// ---------- tabs ----------
+const choices = (key, list) => h("div", { className: "row" }, list.map(([v, t]) => btn(t, () => { form[key] = v; store("form", form); draw(); }, form[key] === v ? "on" : "")));
+const select = (value, list, onchange) => h("select", { onchange }, list.map(x => h("option", { value: x, textContent: x, selected: x === value })));
+const VIEWS = {
+  chat() {
+    const input = h("textarea", { rows: 2, placeholder: "App idea ya badlav likhein…", value: load("draft", ""), oninput: () => store("draft", input.value) });
+    const root = h("div", { id: "chat" },
+      h("div", { id: "log" }),
+      h("div", { className: "chips" }, ["Habit Tracker", "Expense Manager", "Quiz App", "Calculator"].map(n => btn(n, () => { input.value = `Build a polished ${n} with offline saving and dark mode.`; form.app = n; store("form", form); store("draft", input.value); draw(); })), btn("New chat", () => { if (confirm("Chat clear karein?")) { chat = []; store("chat", chat); drawLog(); } })),
+      h("input", { placeholder: "App name", value: form.app, maxLength: 40, oninput: e => { form.app = e.target.value; store("form", form); } }),
+      choices("target", [["both", "Web + APK"], ["web", "Web only"], ["apk", "APK only"]]),
+      choices("mode", [["auto", "Auto-failover"], ["team", "API team"], ["repo", "Repo agent only"]]),
+      input, btn("Send and build", async () => { const t = input.value; if (vault.token && !busy) { input.value = ""; store("draft", ""); } await send(t); }, "go"));
+    return root;
+  },
+  actions() {
+    const list = h("div", {}, "Loading…");
+    const root = h("div", {},
+      h("div", { className: "row" }, [["all", "All"], ["Agent Build", "Agent Build"], ["Build APK & Publish", "Build APK & Publish"]].map(([v, t]) => btn(t, () => { runFilter = v; draw(); }, runFilter === v ? "on" : "")),
+        btn("Refresh", () => fillRuns(list)), btn(auto ? "Auto 10s: on" : "Auto 10s: off", () => { auto = !auto; draw(); })), list);
+    root.refresh = () => fillRuns(list);
+    fillRuns(list);
+    return root;
+  },
+  releases() {
+    const info = h("div", { className: "mute" }, "Checking release…");
+    gh("/releases/tags/latest-apk").then(r => { const a = r.assets.find(x => x.name === "automind-app.apk"); info.textContent = a ? `Updated ${ago(a.updated_at)}, ${(a.size / 1048576).toFixed(1)} MB` : "APK abhi release mein nahi hai"; }).catch(e => info.textContent = e.status === 404 ? "Abhi koi release nahi" : e.message);
+    return h("div", {},
+      card(h("h3", {}, "Latest Android APK"), info, h("div", { className: "row" }, link("Download APK", apkUrl()), btn("Rebuild APK only", rebuildApk))),
+      card(h("h3", {}, "Live web app"), h("div", { className: "row" }, link("Open", liveUrl()), btn("Copy link", async () => { await navigator.clipboard.writeText(liveUrl()); toast("Link copy ho gaya"); }))),
+      card(h("h3", {}, "Source and artifacts"), h("div", { className: "row" }, link("Source ZIP", `${repoUrl()}/archive/refs/heads/${cfg.branch}.zip`), btn("Latest agent-patch", async () => {
+        const a = (await gh("/actions/artifacts?name=agent-patch&per_page=1")).artifacts[0];
+        if (!a || a.expired) throw new Error("Artifact nahi mila");
+        location.href = `${repoUrl()}/actions/runs/${a.workflow_run.id}/artifacts/${a.id}`;
+      }))));
+  },
+  preview() {
+    // No allow-same-origin: generated code must not reach this page's storage.
+    const frame = h("iframe", { title: "App preview" });
+    frame.setAttribute("sandbox", "allow-scripts allow-forms allow-modals");
+    const reload = () => frame.src = liveUrl() + "?t=" + Date.now();
+    reload();
+    return h("div", {}, h("div", { className: "row" }, btn("Reload", reload), btn("Mobile 390px", () => frame.style.maxWidth = "390px"), btn("Full width", () => frame.style.maxWidth = "none"), link("Open in new tab", liveUrl())), frame,
+      h("div", { className: "mute" }, "Surakshit preview mein app ka saved data band rehta hai. Storage wale features new tab mein check karein."));
+  },
+  apis() {
+    if (!pin) {
+      const p = h("input", { type: "password", placeholder: "PIN / passphrase (8+ characters)" });
+      return card(h("h3", {}, load("vault", null) ? "Vault unlock karein" : "Naya vault PIN banayein"), h("div", { className: "mute" }, "Token aur API keys is PIN se encrypt hokar isi phone mein rehte hain."), p,
+        btn("Unlock", async () => { await unlock(p.value); header(); draw(); }, "go"),
+        btn("Bhool gaye? Vault mitayein", () => { if (confirm("Saare saved keys mit jayenge. Pakka?")) { localStorage.removeItem("am2_vault"); draw(); } }));
+    }
+    const tk = h("input", { type: "password", value: vault.token, placeholder: "github_pat_…" });
+    return h("div", {},
+      card(h("h3", {}, "GitHub token"), h("div", { className: "mute" }, "Fine-grained, sirf is repo: Contents + Actions read/write."), tk,
+        h("div", { className: "row" }, btn("👁", () => tk.type = tk.type === "password" ? "text" : "password"),
+          btn("Save", async () => { vault.token = tk.value.trim(); await saveVault(); toast("Token saved"); }, "go"),
+          btn("Test", async () => { vault.token = tk.value.trim(); await gh(""); toast("GitHub connected"); header(); }),
+          btn("Clear", async () => { vault.token = tk.value = ""; await saveVault(); }))),
+      h("div", { className: "row" }, btn("Add API", () => editApi()), btn("Test all APIs", async () => { await Promise.allSettled(enabled().map(a => call(a, "Reply with OK", 30000))); draw(); }, "go"), btn("Lock", () => { pin = ""; vault = { token: "", apis: [] }; health = {}; header(); draw(); })),
+      h("div", { className: "mute" }, "CORS error wale provider browser se nahi chalenge. OpenRouter ya Gemini use karein, ya Repo agent only mode."),
+      vault.apis.map((a, i) => {
+        const s = health[a.id] || { c: "", t: "Untested" };
+        return card(h("h3", {}, `${i + 1}. ${a.label}${a.on ? "" : " (off)"}`), h("div", {}, dot(s.c), s.t), h("div", { className: "mute" }, `${a.model} | ${a.role} | ${a.base} | key …${a.key.slice(-4)}`),
+          h("div", { className: "row" }, btn("Test", async () => { try { await call(a, "Reply with OK", 30000); } finally { draw(); } }), btn("Edit", () => editApi(a)),
+            btn(a.on ? "Disable" : "Enable", async () => { a.on = !a.on; await saveVault(); draw(); }),
+            btn("↑", async () => { if (i) { vault.apis.splice(i - 1, 0, ...vault.apis.splice(i, 1)); await saveVault(); draw(); } }),
+            btn("↓", async () => { vault.apis.splice(i + 1, 0, ...vault.apis.splice(i, 1)); await saveVault(); draw(); }),
+            btn("Delete", async () => { if (confirm(`${a.label} delete karein?`)) { vault.apis.splice(i, 1); await saveVault(); draw(); } })));
+      }));
+  },
+  settings() {
+    const field = (k, t) => h("label", {}, t, h("input", { id: "s_" + k, value: cfg[k] }));
+    const secrets = h("input", { type: "checkbox", style: "width:auto" });
+    const file = h("input", { type: "file", accept: ".json", onchange: guard(async () => {
+      const d = JSON.parse(await file.files[0].text());
+      if (d.cfg) saveCfg({ ...cfg, ...d.cfg });
+      if (d.vault) {
+        if (!pin) throw new Error("Keys import karne se pehle vault unlock karein");
+        const apis = (d.vault.apis || []).map(x => {
+          // A kept key never follows a changed URL.
+          const old = vault.apis.find(o => o.id === x.id && o.base === x.base);
+          return { ...x, id: String(x.id), label: String(x.label), base: String(x.base), model: String(x.model), key: String(x.key || old?.key || "") };
+        });
+        vault = { token: d.vault.token || vault.token, apis };
+        await saveVault();
+      }
+      toast("Config import ho gaya"); draw();
+    }) });
+    return h("div", {},
+      card(field("owner", "Repo owner"), field("name", "Repo name"), field("branch", "Branch"), field("pkg", "Default package ID"), btn("Save settings", () => { saveCfg(Object.fromEntries(["owner", "name", "branch", "pkg"].map(k => [k, $("s_" + k).value.trim()]))); toast("Saved"); }, "go")),
+      card(h("h3", {}, "Export / import"), h("label", { className: "row" }, secrets, "Include keys (file mein plain text rahenge)"),
+        btn("Export config", () => {
+          if (secrets.checked && !pin) throw new Error("Pehle vault unlock karein");
+          const out = { cfg };
+          if (pin) out.vault = secrets.checked ? vault : { token: "", apis: vault.apis.map(a => ({ ...a, key: "" })) };
+          h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)])), download: "automind-config.json" }).click();
+        }), h("div", {}, "Import", file)),
+      card(h("h3", {}, "Quick tools"), h("div", { className: "row" }, link("Repo", repoUrl()), link("Actions secrets", repoUrl() + "/settings/secrets/actions"), link("Pages settings", repoUrl() + "/settings/pages"), btn("Run Agent Build", async () => { await dispatch("agent_build.yml"); toast("Agent Build shuru"); }))));
+  }
+};
+function saveCfg(next) {
+  if (![next.owner, next.name].every(v => /^[\w.-]+$/.test(v)) || !/^[\w./-]+$/.test(next.branch)) throw new Error("Owner, repo ya branch galat hai");
+  if (!/^[a-z]\w*(\.[a-z]\w*)+$/.test(next.pkg)) throw new Error("Package ID galat hai");
+  cfg = next; store("cfg", cfg); header();
+}
+function editApi(api) {
+  const a = api || { id: String(Date.now()), label: "Google Gemini", kind: "gemini", base: KINDS["Google Gemini"][1], model: KINDS["Google Gemini"][2], key: "", role: ROLES[0], on: true };
+  const input = (value, placeholder, type = "text") => h("input", { value, placeholder, type, autocomplete: "off" });
+  const label = input(a.label, "Name"), base = input(a.base, "Base URL"), model = input(a.model, "Model ID"), key = input(a.key, "API key", "password");
+  const models = h("datalist", { id: "models" });
+  model.setAttribute("list", "models");
+  let kind = a.kind;
+  const preset = select(Object.keys(KINDS).find(k => KINDS[k][1] === a.base) || "Custom base URL", Object.keys(KINDS), () => { [kind, base.value, model.value] = KINDS[preset.value]; label.value = preset.value; key.value = ""; });
+  const role = select(a.role, ROLES);
+  $("view").replaceChildren(card(h("h3", {}, api ? "API edit karein" : "Naya API"), preset, label, base, model, models, key, role,
+    btn("Load model list", async () => {
+      const root = base.value.trim().replace(/\/+$/, ""), k = key.value.trim();
+      const headers = kind === "gemini" ? { "x-goog-api-key": k } : kind === "anthropic" ? { "x-api-key": k, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" } : k ? { Authorization: "Bearer " + k } : {};
+      const r = await fetch(root + "/models", { headers });
+      if (!r.ok) throw new Error("Model list: " + r.status);
+      const d = await r.json();
+      models.replaceChildren(...(d.data || d.models || []).map(m => h("option", { value: (m.id || m.name).replace(/^models\//, "") })));
+      toast("Model field par tap karke chunein");
+    }),
+    h("div", { className: "row" }, btn("Save API", async () => {
+      const url = new URL(base.value.trim());
+      if (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname)) throw new Error("Base URL https hona chahiye");
+      if (!model.value.trim()) throw new Error("Model ID likhein");
+      Object.assign(a, { kind, label: label.value.trim() || preset.value, base: base.value.trim(), model: model.value.trim(), key: key.value.trim(), role: role.value });
+      if (!api) vault.apis.push(a);
+      delete health[a.id];
+      await saveVault(); draw();
+    }, "go"), btn("Cancel", draw))));
+}
+async function fillRuns(list) {
+  try {
+    const open = new Set([...list.querySelectorAll("details[open]")].map(d => d.dataset.id));
+    const { workflow_runs } = await gh("/actions/runs?per_page=10");
+    const color = r => r.status !== "completed" ? "wait" : r.conclusion === "success" ? "ok" : r.conclusion === "failure" ? "bad" : "";
+    const rows = workflow_runs.filter(r => runFilter === "all" || r.name === runFilter).map(r => {
+      const jobs = h("div", {});
+      const secs = Math.round((new Date(r.status === "completed" ? r.updated_at : Date.now()) - new Date(r.run_started_at)) / 1000);
+      const el = h("details", { className: "card", ontoggle: guard(async () => {
+        if (!el.open) return;
+        const d = await gh(`/actions/runs/${r.id}/jobs`);
+        jobs.replaceChildren(...d.jobs.map(j => h("div", {}, h("p", {}, dot(color(j)), h("b", {}, j.name)), j.steps.map(s => h("div", { className: "mute" }, dot(color(s)), s.name)))));
+      }) }, h("summary", {}, dot(color(r)), `${r.name} #${r.run_number}`, h("div", { className: "mute" }, `${r.head_commit?.message.split("\n")[0] || ""} | ${ago(r.created_at)} | ${Math.floor(secs / 60)}m ${secs % 60}s`)), link("GitHub par dekhein", r.html_url), jobs);
+      el.dataset.id = r.id; el.open = open.has(String(r.id));
+      return el;
+    });
+    list.replaceChildren(...(rows.length ? rows : [card("Koi run nahi mila")]));
+  } catch (e) { list.replaceChildren(card(e.message)); }
 }
 
-// ---------- events ----------
-function on(id, fn) {
-  $(id).onclick = async () => {
-    $(id).disabled = true;
-    try { await fn(); } catch (e) { toast(e.message, true); }
-    $(id).disabled = false;
-  };
+// ---------- shell ----------
+const TABS = [["chat", "💬 Chat"], ["actions", "⚡ Actions"], ["releases", "📦 Releases"], ["preview", "👁️ Preview"], ["apis", "🔑 APIs"], ["settings", "⚙️ Settings"]];
+function header() {
+  const ok = enabled().filter(a => health[a.id]?.c === "ok").length;
+  $("repo").textContent = cfg.name;
+  $("status").replaceChildren(dot(vault.token ? "ok" : "bad"), pin ? `Token, ${ok}/${enabled().length} APIs OK` : "Locked");
 }
-on("save", saveToken);
-on("unlock", unlock);
-on("clear", () => { localStorage.removeItem(KEY); token = ""; clearTimeout(timer); $("auth").textContent = ""; toast("Token hata diya"); });
-on("build", build);
-on("refresh", poll);
-on("patch", openPatch);
-on("apkonly", async () => {
-  const { name, pkg } = settings();
-  await dispatch("build_apk.yml", { app_name: name, package_id: pkg });
-  toast("APK build shuru");
-  setTimeout(poll, 5000);
-});
-
-for (const id of ["name", "pkg", "target", "prompt"]) {
-  $(id).value = localStorage.getItem("draft_" + id) || $(id).value;
-  $(id).oninput = () => localStorage.setItem("draft_" + id, $(id).value);
+function draw() {
+  $("tabs").replaceChildren(...TABS.map(([id, t]) => h("button", { className: id === tab ? "on" : "", onclick: () => go(id) }, t)));
+  $("view").replaceChildren(VIEWS[tab]());
+  if (tab === "chat") drawLog();
 }
+function go(id) { tab = id; draw(); }
+let ticking = false;
+setInterval(async () => {
+  if (ticking || document.hidden) return;
+  ticking = true;
+  try {
+    await checkWatch();
+    if (tab === "actions" && auto && vault.token) await $("view").firstChild.refresh?.();
+  } catch { /* next tick retries */ }
+  ticking = false;
+}, 10000);
+header(); draw();
 </script>
 </body>
 </html>
