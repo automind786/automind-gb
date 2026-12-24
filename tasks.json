@@ -1,12 +1,12 @@
 {
-  "prompt_hash": "405d8d5df7d9c89a",
-  "project_type": "web",
-  "summary": "Create AutoMind Demo Calc, a mobile-friendly single-page web calculator with clean dark theme, large touch buttons, basic arithmetic operations, clear, backspace, and a footer badge.",
+  "prompt_hash": "6f17de2b02d0bff7",
+  "project_type": "Static web app",
+  "summary": "Build the AutoMind Habit Demo mobile-first web app using vanilla HTML, CSS, and JavaScript with localStorage persistence, streak tracking, and modern dark UI.",
   "tasks": [
     {
       "id": 1,
       "file": "index.html",
-      "description": "Construct semantic HTML5 layout for AutoMind Demo Calc with responsive viewport meta tags. Include the calculator shell, dual-line display (secondary line for history/expression and primary line for current value), keypad grid featuring Clear (C), Backspace (⌫), operations (+, -, ×, ÷), decimal, numbers (0-9), and equals (=). Include a bottom badge with text 'Built by AutoMind Agent'. Link style.css and app.js.",
+      "description": "Create the mobile-first HTML structure for AutoMind Habit Demo. Include a header with the app title 'AutoMind Habit Demo' and today's date, an add-habit input form with submit button, habit completion summary counter, a list container for habits, and a footer badge 'Built by AutoMind Studio'. Link local style.css and app.js.",
       "depends_on": [],
       "status": "completed",
       "error_log": ""
@@ -14,7 +14,7 @@
     {
       "id": 2,
       "file": "style.css",
-      "description": "Design a clean, sleek dark theme with modern typography, dark neutral backgrounds (#0f1117, #1a1d26), high-contrast text, and distinct styling for operator and action buttons. Provide a mobile-first CSS grid layout with large touch targets (min 56px height), responsive scaling for small phone screens, active button press states, display overflow scrolling/ellipsis, and subtle badge styling.",
+      "description": "Style the habit tracker with a modern mobile-first dark UI. Use high-contrast dark tones (#0d1117, #161b22, #21262d), vibrant emerald and purple accents, large touch targets (minimum 48px), responsive padding, smooth card transitions, streak badge styling, toggle checkbox animations, delete button hover/active states, and centered footer badge.",
       "depends_on": [
         "index.html"
       ],
@@ -24,7 +24,7 @@
     {
       "id": 3,
       "file": "app.js",
-      "description": "Implement vanilla JavaScript calculator logic supporting addition, subtraction, multiplication, and division with floating point precision formatting and division-by-zero handling. Implement Clear (C), Backspace (delete last character), decimal point validation, expression chaining, screen updates, click handling, and keyboard event support (keys 0-9, +, -, *, /, Enter, Backspace, Escape).",
+      "description": "Implement the habit tracker logic in vanilla JavaScript. Handle habit creation, deletion, and toggle completion with streak calculations based on calendar dates. Persist habits in localStorage, update UI and daily progress stats dynamically, render empty state when no habits exist, and ensure offline responsiveness.",
       "depends_on": [
         "index.html",
         "style.css"

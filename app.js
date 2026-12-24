@@ -1,306 +1,276 @@
 /**
- * AutoMind Demo Calc - Application Logic
- * Handles basic arithmetic, precision formatting, error handling, 
- * button click interactions, and keyboard event support.
+ * AutoMind Habit Demo - Application Logic
+ * Pure vanilla JavaScript for daily habit tracking with streak calculations,
+ * localStorage persistence, and dynamic progress metrics.
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+  const STORAGE_KEY = 'automind_habit_demo_data';
+
   // DOM Elements
-  const primaryLineEl = document.getElementById('primaryLine');
-  const historyLineEl = document.getElementById('historyLine');
-  const keypadGridEl = document.querySelector('.keypad-grid');
+  const currentDateEl = document.getElementById('current-date');
+  const progressTextEl = document.getElementById('progress-text');
+  const progressBarEl = document.getElementById('progress-bar');
+  const progressTrackEl = document.querySelector('.progress-track');
+  const habitFormEl = document.getElementById('habit-form');
+  const habitInputEl = document.getElementById('habit-input');
+  const habitListEl = document.getElementById('habit-list');
+  const emptyStateEl = document.getElementById('empty-state');
 
-  // Calculator State
-  let currentInput = '0';
-  let historyExpression = '';
-  let firstOperand = null;
-  let currentOperator = null;
-  let waitingForSecondOperand = false;
-  let isResultDisplayed = false;
+  // Application State
+  let habits = loadHabits();
 
   /**
-   * Update the calculator screen display
+   * Return local date string formatted as YYYY-MM-DD
    */
-  function updateDisplay() {
-    primaryLineEl.textContent = currentInput;
-    historyLineEl.textContent = historyExpression;
+  function getLocalDateString(d = new Date()) {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   /**
-   * Handle number button input (0-9)
+   * Escape HTML to prevent XSS injection
    */
-  function appendNumber(numStr) {
-    if (isResultDisplayed) {
-      currentInput = numStr;
-      isResultDisplayed = false;
-      historyExpression = '';
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  /**
+   * Initialize and display formatted today date
+   */
+  function renderDate() {
+    const today = new Date();
+    const options = { weekday: 'long', month: 'short', day: 'numeric' };
+    currentDateEl.textContent = today.toLocaleDateString(undefined, options);
+  }
+
+  /**
+   * Calculate consecutive daily streak count
+   */
+  function calculateStreak(completedDates) {
+    if (!Array.isArray(completedDates) || completedDates.length === 0) {
+      return 0;
+    }
+
+    const completedSet = new Set(completedDates);
+    const cursor = new Date();
+    const todayStr = getLocalDateString(cursor);
+
+    let streak = 0;
+
+    if (completedSet.has(todayStr)) {
+      // Completed today: count backwards starting from today
+      while (completedSet.has(getLocalDateString(cursor))) {
+        streak++;
+        cursor.setDate(cursor.getDate() - 1);
+      }
     } else {
-      if (waitingForSecondOperand) {
-        currentInput = numStr;
-        waitingForSecondOperand = false;
-      } else {
-        currentInput = currentInput === '0' ? numStr : currentInput + numStr;
+      // Not completed today: check if active through yesterday
+      cursor.setDate(cursor.getDate() - 1);
+      while (completedSet.has(getLocalDateString(cursor))) {
+        streak++;
+        cursor.setDate(cursor.getDate() - 1);
       }
     }
-    updateDisplay();
+
+    return streak;
   }
 
   /**
-   * Handle decimal point (.) validation and input
+   * Load habits array from localStorage
    */
-  function appendDecimal() {
-    if (isResultDisplayed) {
-      currentInput = '0.';
-      isResultDisplayed = false;
-      historyExpression = '';
-      updateDisplay();
-      return;
-    }
-
-    if (waitingForSecondOperand) {
-      currentInput = '0.';
-      waitingForSecondOperand = false;
-      updateDisplay();
-      return;
-    }
-
-    if (!currentInput.includes('.')) {
-      currentInput += '.';
-      updateDisplay();
-    }
-  }
-
-  /**
-   * Handle operator selection (+, -, *, /)
-   */
-  function handleOperator(opSymbol, opAction) {
-    const inputValue = parseFloat(currentInput);
-
-    if (firstOperand === null && !isNaN(inputValue)) {
-      firstOperand = inputValue;
-    } else if (currentOperator && !waitingForSecondOperand) {
-      const result = calculate(firstOperand, inputValue, currentOperator);
-      if (result === 'Error') {
-        showError('Error');
-        return;
+  function loadHabits() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.map((item) => ({
+          id: item.id || String(Date.now() + Math.random()),
+          title: item.title || 'Untitled Habit',
+          completedDates: Array.isArray(item.completedDates) ? item.completedDates : []
+        }));
       }
-      firstOperand = result;
-      currentInput = formatNumber(result);
-    }
-
-    currentOperator = opAction;
-    waitingForSecondOperand = true;
-    isResultDisplayed = false;
-    
-    historyExpression = `${formatNumber(firstOperand)} ${opSymbol}`;
-    updateDisplay();
-  }
-
-  /**
-   * Perform basic arithmetic calculation with floating point precision formatting
-   */
-  function calculate(a, b, op) {
-    let result = 0;
-    switch (op) {
-      case 'add':
-        result = a + b;
-        break;
-      case 'subtract':
-        result = a - b;
-        break;
-      case 'multiply':
-        result = a * b;
-        break;
-      case 'divide':
-        if (b === 0) {
-          return 'Error';
-        }
-        result = a / b;
-        break;
-      default:
-        return b;
-    }
-
-    // Handle floating point precision issues (e.g., 0.1 + 0.2 = 0.30000000000000004)
-    return Math.round(result * 1e12) / 1e12;
-  }
-
-  /**
-   * Format number for screen display
-   */
-  function formatNumber(num) {
-    if (num === 'Error') return 'Error';
-    const str = String(num);
-    if (str.length > 12) {
-      const numFloat = parseFloat(num);
-      if (!isNaN(numFloat)) {
-        return numFloat.toExponential(6);
-      }
-    }
-    return str;
-  }
-
-  /**
-   * Handle Equals (=) action
-   */
-  function handleEquals() {
-    const inputValue = parseFloat(currentInput);
-
-    if (currentOperator === null || waitingForSecondOperand) {
-      return;
-    }
-
-    if (currentOperator === 'divide' && inputValue === 0) {
-      showError('Error');
-      return;
-    }
-
-    historyExpression = `${formatNumber(firstOperand)} ${getOperatorSymbol(currentOperator)} ${formatNumber(inputValue)} =`;
-    
-    const result = calculate(firstOperand, inputValue, currentOperator);
-    if (result === 'Error') {
-      showError('Error');
-      return;
-    }
-
-    currentInput = formatNumber(result);
-    firstOperand = result;
-    currentOperator = null;
-    waitingForSecondOperand = false;
-    isResultDisplayed = true;
-    updateDisplay();
-  }
-
-  /**
-   * Helper to map operator action name to display symbol
-   */
-  function getOperatorSymbol(op) {
-    switch (op) {
-      case 'add': return '+';
-      case 'subtract': return '-';
-      case 'multiply': return '×';
-      case 'divide': return '÷';
-      default: return '';
+      return [];
+    } catch (e) {
+      console.error('Failed to parse habits from localStorage', e);
+      return [];
     }
   }
 
   /**
-   * Handle Clear (C) button / action
+   * Save habits array to localStorage
    */
-  function clearAll() {
-    currentInput = '0';
-    historyExpression = '';
-    firstOperand = null;
-    currentOperator = null;
-    waitingForSecondOperand = false;
-    isResultDisplayed = false;
-    updateDisplay();
+  function saveHabits() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(habits));
+    } catch (e) {
+      console.error('Failed to save habits to localStorage', e);
+    }
   }
 
   /**
-   * Handle Backspace (delete last character)
+   * Update progress bar and completion count
    */
-  function handleBackspace() {
-    if (isResultDisplayed) {
-      clearAll();
-      return;
-    }
+  function updateProgress() {
+    const todayStr = getLocalDateString();
+    const totalCount = habits.length;
+    const completedCount = habits.filter((h) => h.completedDates.includes(todayStr)).length;
+    const percentage = totalCount === 0 ? 0 : Math.round((completedCount / totalCount) * 100);
 
-    if (waitingForSecondOperand) {
-      return;
-    }
+    progressTextEl.textContent = `${completedCount} / ${totalCount} Done`;
+    progressBarEl.style.width = `${percentage}%`;
 
-    if (currentInput.length > 1) {
-      currentInput = currentInput.slice(0, -1);
+    if (progressTrackEl) {
+      progressTrackEl.setAttribute('aria-valuenow', percentage);
+    }
+  }
+
+  /**
+   * Render the complete habits list
+   */
+  function renderHabits() {
+    const todayStr = getLocalDateString();
+
+    if (habits.length === 0) {
+      habitListEl.innerHTML = '';
+      emptyStateEl.classList.remove('hidden');
     } else {
-      currentInput = '0';
+      emptyStateEl.classList.add('hidden');
+      habitListEl.innerHTML = habits
+        .map((habit) => {
+          const isDone = habit.completedDates.includes(todayStr);
+          const streak = calculateStreak(habit.completedDates);
+          const streakLabel = streak === 1 ? '1 day' : `${streak} days`;
+          const safeTitle = escapeHtml(habit.title);
+
+          return `
+            <li class="habit-item ${isDone ? 'done' : ''}" data-id="${habit.id}">
+              <button 
+                type="button" 
+                class="habit-toggle" 
+                aria-label="${isDone ? 'Mark habit as not done' : 'Mark habit as done'}"
+                aria-pressed="${isDone}"
+              >
+                <div class="checkbox-icon">
+                  <svg viewBox="0 0 24 24">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                </div>
+                <div class="habit-info">
+                  <span class="habit-title">${safeTitle}</span>
+                  <div class="streak-badge" title="Consecutive streak">
+                    <span class="streak-flame">🔥</span>
+                    <span class="streak-count">${streakLabel}</span>
+                  </div>
+                </div>
+              </button>
+              <button 
+                type="button" 
+                class="btn-delete" 
+                aria-label="Delete habit ${safeTitle}"
+                title="Delete habit"
+              >
+                <svg viewBox="0 0 24 24">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                  <line x1="10" y1="11" x2="10" y2="17"></line>
+                  <line x1="14" y1="11" x2="14" y2="17"></line>
+                </svg>
+              </button>
+            </li>
+          `;
+        })
+        .join('');
     }
-    updateDisplay();
+
+    updateProgress();
   }
 
   /**
-   * Handle error states cleanly
+   * Add a new habit
    */
-  function showError(msg) {
-    currentInput = msg;
-    historyExpression = '';
-    firstOperand = null;
-    currentOperator = null;
-    waitingForSecondOperand = false;
-    isResultDisplayed = true;
-    updateDisplay();
+  function addHabit(title) {
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) return;
+
+    const newHabit = {
+      id: 'habit_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+      title: trimmedTitle,
+      completedDates: []
+    };
+
+    habits.unshift(newHabit);
+    saveHabits();
+    renderHabits();
   }
 
   /**
-   * Click event delegation on keypad
+   * Toggle habit completion state for today
    */
-  keypadGridEl.addEventListener('click', (event) => {
-    const button = event.target.closest('button');
-    if (!button) return;
+  function toggleHabit(habitId) {
+    const habit = habits.find((h) => h.id === habitId);
+    if (!habit) return;
 
-    const number = button.getAttribute('data-number');
-    const action = button.getAttribute('data-action');
-    const decimal = button.getAttribute('data-decimal');
-    const operator = button.getAttribute('data-operator');
+    const todayStr = getLocalDateString();
+    const dateIndex = habit.completedDates.indexOf(todayStr);
 
-    if (number !== null) {
-      appendNumber(number);
-    } else if (decimal !== null) {
-      appendDecimal();
-    } else if (operator !== null) {
-      // Find action name from operator button
-      if (button.classList.contains('btn-operator')) {
-        let opAction = 'add';
-        if (operator === '-') opAction = 'subtract';
-        if (operator === '×') opAction = 'multiply';
-        if (operator === '÷') opAction = 'divide';
-        handleOperator(operator, opAction);
-      }
-    } else if (action === 'clear') {
-      clearAll();
-    } else if (action === 'backspace') {
-      handleBackspace();
-    } else if (action === 'equals') {
-      handleEquals();
+    if (dateIndex > -1) {
+      habit.completedDates.splice(dateIndex, 1);
+    } else {
+      habit.completedDates.push(todayStr);
+    }
+
+    saveHabits();
+    renderHabits();
+  }
+
+  /**
+   * Delete a habit by ID
+   */
+  function deleteHabit(habitId) {
+    habits = habits.filter((h) => h.id !== habitId);
+    saveHabits();
+    renderHabits();
+  }
+
+  // Handle Form Submission
+  habitFormEl.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const title = habitInputEl.value;
+    if (title.trim()) {
+      addHabit(title);
+      habitInputEl.value = '';
+      habitInputEl.blur();
     }
   });
 
-  /**
-   * Keyboard event support (0-9, +, -, *, /, Enter, Backspace, Escape)
-   */
-  window.addEventListener('keydown', (event) => {
-    const key = event.key;
+  // Handle Habit List Actions (Delegation)
+  habitListEl.addEventListener('click', (e) => {
+    const deleteBtn = e.target.closest('.btn-delete');
+    const toggleBtn = e.target.closest('.habit-toggle');
+    const habitItem = e.target.closest('.habit-item');
 
-    if (!isNaN(key) && key !== ' ') {
-      event.preventDefault();
-      appendNumber(key);
-    } else if (key === '.') {
-      event.preventDefault();
-      appendDecimal();
-    } else if (key === '+') {
-      event.preventDefault();
-      handleOperator('+', 'add');
-    } else if (key === '-') {
-      event.preventDefault();
-      handleOperator('-', 'subtract');
-    } else if (key === '*') {
-      event.preventDefault();
-      handleOperator('×', 'multiply');
-    } else if (key === '/') {
-      event.preventDefault();
-      handleOperator('÷', 'divide');
-    } else if (key === 'Enter' || key === '=') {
-      event.preventDefault();
-      handleEquals();
-    } else if (key === 'Backspace') {
-      event.preventDefault();
-      handleBackspace();
-    } else if (key === 'Escape' || key === 'c' || key === 'C') {
-      event.preventDefault();
-      clearAll();
+    if (!habitItem) return;
+    const habitId = habitItem.dataset.id;
+
+    if (deleteBtn) {
+      e.stopPropagation();
+      deleteHabit(habitId);
+      return;
+    }
+
+    if (toggleBtn) {
+      e.stopPropagation();
+      toggleHabit(habitId);
     }
   });
 
-  // Initial display setup
-  updateDisplay();
+  // Initial render
+  renderDate();
+  renderHabits();
 });
