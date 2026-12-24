@@ -1,9 +1,19 @@
-Create a simple, mobile-friendly single-page web calculator in HTML, CSS, and JavaScript.
-- Name the app: "AutoMind Demo Calc"
-- Files to create/update: index.html, style.css, app.js
+PROJECT TYPE: Static web app
+PROJECT NAME: Habit Demo
+
+REQUEST:
+Create a simple, mobile-friendly Habit Tracker web app in pure HTML, CSS, and JavaScript.
+- Name: "AutoMind Habit Demo"
+- Files: index.html, style.css, app.js
 - Features:
-  1. Addition, subtraction, multiplication, and division.
-  2. Clear (C) and Backspace buttons.
-  3. Clean dark theme with large buttons suitable for phone screens.
-  4. Show a small badge at the bottom: "Built by AutoMind Agent"
-- Do not add any external libraries or frameworks.
+  1. Add a new daily habit.
+  2. Tap a habit to mark it Done/Not Done with a streak counter.
+  3. Delete button for each habit.
+  4. Save all habits in localStorage so data stays after refresh.
+  5. Modern dark UI with large touch-friendly buttons and a small badge at the bottom: "Built by AutoMind Studio".
+- Do not use any external libraries or frameworks.
+
+RULES:
+- Plain HTML, CSS and JavaScript in index.html, style.css and app.js.
+- Mobile first, works offline, no CDN links, relative paths only.
+- Do not create or change dashboard.html or app_config.json.
