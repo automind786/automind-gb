@@ -3,49 +3,84 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https: http://localhost:* http://127.0.0.1:*; frame-src https:">
+<meta name="theme-color" content="#0d1117">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22AutoMind%20Studio%22%2C%22short_name%22%3A%22AutoMind%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230d1117%22%2C%22theme_color%22%3A%22%230d1117%22%7D">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230d1117'/%3E%3Ctext x='50' y='68' font-size='58' text-anchor='middle'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src https: http://localhost:* http://127.0.0.1:*; frame-src https:; manifest-src data:">
 <title>AutoMind Studio</title>
 <style>
-:root{color-scheme:dark;--bg:#0d1117;--card:#161b22;--line:#30363d;--fg:#e6edf3;--mute:#8b949e;--blue:#2f81f7;--green:#238636;--red:#da3633;--yellow:#d29922}
+:root{color-scheme:dark;--bg:#0d1117;--card:#131820;--line:#26303d;--fg:#e6edf3;--mute:#93a0af;--blue:#579bff;--green:#238636;--red:#da3633;--yellow:#d29922;--navh:66px}
 *{box-sizing:border-box}
-body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif}
-header,nav{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);background:var(--card)}
-header{padding:calc(8px + env(safe-area-inset-top)) 12px 8px}header span{margin-left:auto;font-size:12px;color:var(--mute)}
-nav{overflow-x:auto;flex:none;padding:0 6px}
-nav button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;white-space:nowrap}
-nav button.on{border-bottom-color:var(--blue);font-weight:600}
-main{flex:1;min-height:0;overflow:auto;padding:12px;width:100%;max-width:760px;margin:auto}
-input,select,textarea,button,a.btn{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;text-decoration:none;display:inline-block}
-input,select,textarea{width:100%;margin:4px 0}button,a.btn{background:#21262d;cursor:pointer}
-button.go{background:var(--green)}button.on{border-color:var(--blue)}button:disabled{opacity:.5}
-:focus-visible{outline:2px solid var(--blue)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;overflow-wrap:anywhere}
-.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0}
-.mute{color:var(--mute);font-size:12px}h3{margin:0 0 6px;font-size:15px}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mute);margin-right:5px}
-.ok{background:var(--green)}.bad{background:var(--red)}.wait{background:var(--yellow)}
-#chat{display:flex;flex-direction:column;height:100%}#log{flex:1;min-height:80px;overflow:auto}
-.msg{max-width:88%;padding:9px 12px;border-radius:12px;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line)}
-.me{margin-left:auto;background:#1f3a5f;width:fit-content}
-.chips{display:flex;gap:6px;overflow-x:auto;flex:none;padding:4px 0}.chips button{white-space:nowrap;border-radius:20px;padding:5px 11px}
-iframe{width:100%;height:65vh;border:1px solid var(--line);border-radius:10px;background:#fff;display:block;margin:auto}
-#toast{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:11px;border-radius:8px;display:none;z-index:9}
+html,body{margin:0;width:100%;height:100%;overscroll-behavior:none}
+body{height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:14px/1.48 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{display:flex;gap:9px;align-items:center;border-bottom:1px solid var(--line);background:#10161e;padding:calc(9px + env(safe-area-inset-top)) 14px 9px;min-height:54px;flex:none;z-index:4}
+header b{white-space:nowrap;font-size:15px}header span{font-size:12px;color:var(--mute)}
+#repoWrap{position:relative;margin-left:auto}#repo{border:1px solid var(--line);border-radius:20px;padding:6px 10px;background:#131b26;color:var(--fg);max-width:36vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#repoMenu{position:absolute;right:0;top:calc(100% + 8px);width:min(290px,88vw);z-index:20;background:#18212c;border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 16px 45px #0009}
+#repoMenu input{margin:6px 0}#repoMenu button{width:100%;text-align:left;margin:3px 0}
+#status{white-space:nowrap}
+nav{display:none}
+main{flex:1;min-height:0;overflow:auto;padding:12px 12px calc(var(--navh) + 26px + env(safe-area-inset-bottom));width:100%;max-width:820px;margin:0 auto}
+input,select,textarea,button,a.btn{font:inherit;color:inherit;background:#0e141c;border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-decoration:none;display:inline-block;min-height:42px}
+input,select,textarea{width:100%;margin:4px 0}textarea{resize:vertical;min-height:74px}
+button,a.btn{background:#1a2430;cursor:pointer;touch-action:manipulation}
+button.go{background:#176b3a;border-color:#25864c}button.stop{background:#a9232c;border-color:#e14b55;color:white}button.on{border-color:var(--blue);background:#1b3554}button:disabled{opacity:.48}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;margin-bottom:11px;overflow-wrap:anywhere;box-shadow:0 4px 18px #0002}
+.row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.mute{color:var(--mute);font-size:12px}h3{margin:0 0 7px;font-size:15px}
+.dot{display:inline-block;flex:none;width:9px;height:9px;border-radius:50%;background:var(--mute);margin-right:5px}
+.ok{background:#2ea043}.bad{background:#f85149}.wait{background:#d29922}
+#chat{display:flex;flex-direction:column;height:100%;min-height:0;gap:8px}
+#log{flex:1;min-height:90px;overflow:auto;padding:2px 1px 10px;scroll-behavior:smooth}
+.msg{max-width:94%;padding:10px 12px;border-radius:13px;margin:7px 0;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line)}
+.me{margin-left:auto;background:#18314e;width:fit-content}
+.chatComposer{flex:none;background:linear-gradient(180deg,#0d111700,#0d1117 16%);padding-top:7px}
+.quickbar{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.quickbar button:first-child{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#141d28}
+.drawer{border:1px solid var(--line);border-radius:13px;background:#121a24;padding:10px;margin-bottom:7px}
+.drawer[hidden]{display:none}
+.chips{display:flex;gap:6px;overflow-x:auto;flex:none;padding:4px 0}.chips button{white-space:nowrap;border-radius:20px;padding:6px 11px}
+.composerRow{display:flex;gap:7px;align-items:flex-end}.composerRow textarea{flex:1;margin:0;min-width:0}.composerRow button{min-width:78px}
+.bottomNav{position:fixed;z-index:10;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:#10161ef2;border-top:1px solid var(--line);backdrop-filter:blur(16px)}
+.bottomNav button{border:0;background:transparent;border-radius:11px;min-height:52px;padding:5px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mute);font-size:11px}
+.bottomNav button .ico{font-size:18px;line-height:1.1}.bottomNav button.on{background:#1a2a3e;color:#dceaff}
+.segment{display:flex;gap:4px;background:#0d141d;border:1px solid var(--line);padding:4px;border-radius:12px;margin-bottom:10px}.segment button{flex:1;min-height:38px;padding:6px}
+.stepper{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}.step{border:1px solid var(--line);border-radius:11px;padding:8px 5px;text-align:center;font-size:11px;color:var(--mute)}.step strong{display:block;font-size:12px;color:var(--fg);margin-bottom:4px}.pill{display:inline-block;border-radius:30px;padding:3px 8px;font-size:10px;background:#25303d;color:#b8c5d3}.pill.ok{background:#123c28;color:#72e49a}.pill.wait{background:#493714;color:#ffd27a}.pill.bad{background:#4b1d22;color:#ff9298}
+iframe{width:100%;height:65vh;border:1px solid var(--line);border-radius:14px;background:#fff;display:block;margin:auto}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(var(--navh) + 12px + env(safe-area-inset-bottom));padding:11px;border-radius:10px;display:none;z-index:30}
+label{display:block}input[type=checkbox]{width:18px;min-height:18px;margin:0 5px 0 0;vertical-align:middle}
+@media(min-width:700px){main{padding-top:18px}.bottomNav{left:50%;right:auto;transform:translateX(-50%);width:min(100%,820px);border-left:1px solid var(--line);border-right:1px solid var(--line);border-radius:14px 14px 0 0}}
 </style>
 </head>
 <body>
-<header><b>🧠 AutoMind Studio</b><span id="repo"></span><span id="status"></span></header>
+<header><b>🧠 AutoMind Studio</b><div id="repoWrap"><button id="repo" type="button">automind-gb ▾</button><div id="repoMenu" hidden></div></div><span id="status"></span></header>
 <nav id="tabs"></nav>
 <main id="view"></main>
+<nav class="bottomNav" id="bottomNav" aria-label="Main navigation"></nav>
 <div id="toast" role="status"></div>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem("am2_" + k)) ?? d; } catch { return d; } };
 const store = (k, v) => localStorage.setItem("am2_" + k, JSON.stringify(v));
+const safeStore = (k,v) => { try { store(k,v); } catch(e) { note(e); } };
+function persistHealth(){ safeStore("health",health); }
+function cacheHealthValid(v){ const now=Date.now(); for(const [id,x] of Object.entries(v||{})) if(!x || now-(x.ts||0)>1800000 || !["ok","bad","wait"].includes(x.c)) delete v[id]; return v||{}; }
+function setKeepUnlocked(on){ keepUnlocked=!!on; if(keepUnlocked&&pin)localStorage.setItem("am2_keep_pin",pin); else if(!keepUnlocked)localStorage.removeItem("am2_keep_pin"); }
+function stopActive(){ if(activeController){ activeController.abort(); toast("Request stop ho rahi hai…"); } }
+function renderSendState(){ const b=$("sendBtn"); if(!b)return; b.textContent=busy?"⏹ Stop":"Send"; b.className=busy?"stop":"go"; b.onclick=busy?stopActive:async()=>{const input=$("chatInput");const t=input.value;if(t){input.value="";store("draft","");}await send(t);}; }
+
 let cfg = { owner: "automind786", name: "automind-gb", branch: "main", pkg: "com.automind.generated", ...load("cfg", {}) };
 let form = { app: "", target: "both", mode: "auto", ...load("form", {}) };
-let chat = load("chat", []), vault = { token: "", apis: [] }, pin = "", health = {};
+let chat = load("chat", []), vault = { token: "", apis: [] }, pin = "";
 let tab = "chat", busy = false, runFilter = "all", auto = true, watch = load("watch", null), toastTimer;
+let activeController = null, keepUnlocked = !!localStorage.getItem("am2_keep_pin");
+let health = load("health", {}), buildStage = "idle", buildsTab = "actions";
+let repos = [...new Set(["automind-apps","automind-gb",...(load("repos",[])||[])])].slice(0,8);
 
 const KINDS = {
   "Google Gemini": ["gemini", "https://generativelanguage.googleapis.com/v1beta", "gemini-3.8-flash"],
@@ -108,13 +143,15 @@ async function unlock(pass) {
     } catch { throw new Error("Galat PIN"); }
   }
   pin = pass;
+  try { sessionStorage.setItem("am2_spin", pass); } catch {}
+  if (keepUnlocked) { try { localStorage.setItem("am2_keep_pin", pass); } catch {} }
   if (!saved) await saveVault();
 }
 
 // ---------- GitHub ----------
 async function gh(path, opts = {}) {
   if (!vault.token) throw new Error("GitHub token chahiye (APIs tab)");
-  const r = await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.name}${path}`, { ...opts, cache: "no-store", headers: { Authorization: "Bearer " + vault.token, Accept: "application/vnd.github+json" } });
+  const r = await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.name}${path}`, { ...opts, signal: opts.signal || activeController?.signal, cache: "no-store", headers: { Authorization: "Bearer " + vault.token, Accept: "application/vnd.github+json" } });
   if (r.status === 204) return null;
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(`GitHub ${r.status}: ${d.message || "failed"}`), { status: r.status });
@@ -134,11 +171,14 @@ async function putFile(path, text) {
 }
 const dispatch = (file, inputs = {}) => gh(`/actions/workflows/${file}/dispatches`, { method: "POST", body: JSON.stringify({ ref: cfg.branch, inputs }) });
 const appName = () => form.app.trim() || "AutoMind App";
-const rebuildApk = async () => { await dispatch("build_apk.yml", { app_name: appName(), package_id: cfg.pkg }); toast("APK build shuru"); };
+const rebuildApk = async () => { const since=new Date(Date.now()-60000).toISOString();await dispatch("build_apk.yml",{app_name:appName(),package_id:cfg.pkg});watch={file:"build_apk.yml",since,target:"apk",stage:2};store("watch",watch);buildStage="apk";say("bot","APK build shuru ho gayi. GitHub Actions complete hone par download link yahin milega.","progress");toast("APK build shuru"); };
 
 // ---------- AI router ----------
-async function call(api, prompt, ms = 90000) {
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
+async function call(api, prompt, ms = 25000) {
+  const ctl = new AbortController(), parent=activeController;
+  const abortFromParent=()=>ctl.abort();
+  if(parent){if(parent.signal.aborted)ctl.abort();else parent.signal.addEventListener("abort",abortFromParent,{once:true});}
+  const timer=setTimeout(()=>ctl.abort(),Math.min(ms||25000,25000));
   const base = api.base.replace(/\/+$/, "");
   let url, headers = { "Content-Type": "application/json" }, body, pick;
   if (api.kind === "gemini") {
@@ -169,13 +209,14 @@ async function call(api, prompt, ms = 90000) {
     if (!r.ok) throw Object.assign(new Error(`${r.status} ${d.error?.message || r.statusText}`.slice(0, 160)), { status: r.status });
     const text = pick(d);
     if (!text) throw new Error("Empty response");
-    health[api.id] = { c: "ok", t: `Working (${Math.round(performance.now() - start)} ms)` };
+    health[api.id] = { c: "ok", t: `Working (${Math.round(performance.now() - start)} ms)`, latency: Math.round(performance.now()-start), ts: Date.now() }; persistHealth();
     return text;
   } catch (e) {
     const s = e.status;
-    health[api.id] = s === 429 ? { c: "wait", t: "Rate limited (429)" } : s >= 500 || e.name === "AbortError" ? { c: "wait", t: s ? `Busy (${s})` : "Timeout" } : { c: "bad", t: e.name === "TypeError" ? "CORS / network error" : e.message };
+    const latency=Math.round(performance.now()-start),ts=Date.now();
+    health[api.id] = s === 429 ? { c: "wait", t: "Rate limited (429)", latency, ts } : s >= 500 || e.name === "AbortError" ? { c: "wait", t: s ? `Busy (${s})` : "Timeout", latency, ts } : { c: "bad", t: e.name === "TypeError" ? "CORS / network error" : e.message, latency, ts }; persistHealth();
     throw e;
-  } finally { clearTimeout(timer); header(); }
+  } finally { clearTimeout(timer); if(parent)parent.signal.removeEventListener("abort",abortFromParent); header(); }
 }
 const enabled = () => vault.apis.filter(a => a.on);
 const roleRank = (api, role) => {
@@ -256,61 +297,85 @@ async function makeSpec(request, notes) {
 function say(who, text, action) { chat.push({ who, text, action }); chat = chat.slice(-60); store("chat", chat); if (tab === "chat") drawLog(); }
 async function send(text) {
   text = text.trim();
-  if (!text || busy) return;
+  if(busy)return;
+  if(!text){if(form.target==="apk"&&vault.token){await rebuildApk();return;}return;}
   if (!text.startsWith("Fix the errors from the last failed build")) { fixes = 0; store("fixes", 0); }
   if (!vault.token) { go("apis"); throw new Error("Pehle vault unlock karke GitHub token save karein"); }
   const earlier = chat.filter(m => m.who === "me").slice(-5).map(m => "- " + m.text.slice(0, 600)).join("\n");
-  busy = true; say("me", text);
+  busy = true; activeController = new AbortController(); buildStage="plan"; say("me", text); renderSendState(); updateProgress();
   try {
     const since = new Date(Date.now() - 60000).toISOString();
-    {
-      say("bot", "Plan bana raha hoon…");
+    say("bot", "Plan bana raha hoon…", "progress");
       const notes = [], spec = await makeSpec(text, notes);
+      if(activeController?.signal.aborted) throw new DOMException("Request cancelled","AbortError");
+      buildStage="code"; updateProgress();
       const prompt = `PROJECT TYPE: Static web app\nPROJECT NAME: ${appName()}\n\nEARLIER REQUESTS (keep these features):\n${earlier || "- none"}\n\nNEW REQUEST:\n${text}\n\nSPEC:\n${spec}\n\nRULES:\n- index.html, style.css, app.js only, with relative paths. index.html is the app itself and must not redirect to dashboard.html.\n- Improve the existing app; do not remove working features.\n- Never create or change dashboard.html or app_config.json.\n- Build id: ${Date.now()}\n`.replace(/^#/gm, " #");
       await putFile("app_config.json", JSON.stringify({ app_name: appName(), package_id: cfg.pkg, target: form.target === "web" ? "web" : "apk" }, null, 2) + "\n");
       await putFile("master_prompt.txt", prompt); // this push starts Agent Build
-      watch = { file: "agent_build.yml", since };
-      say("bot", notes.join("\n") + "\n\nmaster_prompt.txt update ho gaya. Agent Build shuru ho raha hai; result yahin bataunga.");
-    }
+      watch = { file: "agent_build.yml", since, target: form.target, stage: 1 };
+      const progressMessage=[...chat].reverse().find(m=>m.action==="progress");
+      if(progressMessage)progressMessage.text=notes.join("\n")+"\n\nmaster_prompt.txt update ho gaya. Agent Build shuru ho raha hai; result yahin bataunga.";
+      store("chat",chat);drawLog();
     store("watch", watch);
-  } catch (e) { say("bot", "❌ " + e.message); }
-  finally { busy = false; }
+  } catch (e) { say("bot", e.name === "AbortError" ? "⏹ Request stop kar di." : "❌ " + e.message); buildStage="error"; updateProgress(); }
+  finally { busy = false; activeController = null; renderSendState(); }
 }
 async function autoFix() {
-  const [log, tasks] = await Promise.all([getFile("agent_log.md"), getFile("tasks.json")]);
-  const detail = ((log.text || "").slice(0, 2500) + "\n" + (tasks.text || "").slice(-2500)).trim();
-  if (!detail) throw new Error("Repo mein agent_log.md / tasks.json nahi mila; Actions tab mein log dekhein");
-  form.target = form.target === "apk" ? "both" : form.target;
-  await send("Fix the errors from the last failed build. Change only what is broken.\n" + detail);
+  let detail="";
+  const [log,tasks]=await Promise.all([getFile("agent_log.md"),getFile("tasks.json")]);
+  detail=((log.text||"").slice(0,2500)+"\n"+(tasks.text||"").slice(-2500)).trim();
+  if(!detail){
+    const runs=(await gh("/actions/runs?per_page=10")).workflow_runs||[];
+    const failed=runs.find(r=>r.conclusion==="failure");
+    if(!failed) throw new Error("Koi failed workflow run nahi mila");
+    const data=await gh(`/actions/runs/${failed.id}/jobs?per_page=100`);
+    const failedJobs=(data.jobs||[]).filter(j=>j.conclusion==="failure");
+    detail=failedJobs.map(j=>`JOB: ${j.name}\\n`+(j.steps||[]).filter(st=>st.conclusion==="failure").map(st=>`FAILED STEP: ${st.name} (conclusion: ${st.conclusion})`).join("\n")).join("\\n\\n");
+    if(!detail) detail=`Workflow ${failed.name} #${failed.run_number} failed. Run URL: ${failed.html_url}. Inspect workflow logs and identify the failed step.`;
+  }
+  form.target=form.target==="apk"?"both":form.target;
+  await send("Fix the errors from the last failed build. Change only what is broken.\\n"+detail);
 }
 async function checkWatch() {
-  if (!watch || !vault.token) return;
-  const { workflow_runs } = await gh(`/actions/workflows/${watch.file}/runs?per_page=5`);
-  const run = workflow_runs.filter(r => r.created_at >= watch.since.slice(0, 19) + "Z").pop();
-  if (!run || run.status !== "completed") return;
-  const ok = run.conclusion === "success";
-  watch = null; store("watch", null);
-  say("bot", `${ok ? "✅" : "❌"} ${run.name} #${run.run_number}: ${run.conclusion}\n${run.html_url}`, ok ? "open" : "fix");
-  if (ok) { fixes = 0; store("fixes", 0); }
-  else if (form.autofix && run.conclusion === "failure" && run.path?.endsWith("agent_build.yml") && fixes < 2) {
-    store("fixes", ++fixes);
-    say("bot", `🩺 Auto-fix koshish ${fixes}/2`);
-    await autoFix();
+  if(!watch||!vault.token)return;
+  const current={...watch};
+  const data=await gh(`/actions/workflows/${current.file}/runs?per_page=8`);
+  const run=(data.workflow_runs||[]).filter(r=>r.created_at>=current.since.slice(0,19)+"Z").sort((x,y)=>new Date(x.created_at)-new Date(y.created_at)).pop();
+  if(!run||run.status!=="completed")return;
+  if(current.file==="agent_build.yml"&&run.conclusion==="success"&&(current.target==="both"||current.target==="apk")){
+    say("bot",`✅ Code Build #${run.run_number} complete. Stage 2: APK build shuru…`);
+    await dispatch("build_apk.yml",{app_name:appName(),package_id:cfg.pkg});
+    watch={file:"build_apk.yml",since:run.updated_at||new Date().toISOString(),target:current.target,stage:2};store("watch",watch);buildStage="apk";updateProgress();return;
   }
+  watch=null;store("watch",null);
+  const ok=run.conclusion==="success";
+  say("bot",`${ok?"✅":"❌"} ${run.name} #${run.run_number}: ${run.conclusion}\\n${run.html_url}`,ok?(current.file==="build_apk.yml"?"apk":"open"):"fix");
+  buildStage=ok?(current.file==="build_apk.yml"?"ready":"done"):"error";updateProgress();
+  if(ok){fixes=0;store("fixes",0);}
+  else if(form.autofix&&run.conclusion==="failure"&&current.file==="agent_build.yml"&&fixes<2){store("fixes",++fixes);say("bot",`🩺 Auto-fix koshish ${fixes}/2`);await autoFix();}
 }
-function drawLog() {
-  const box = $("log");
-  if (!box) return;
-  box.replaceChildren(...(chat.length ? chat : [{ who: "bot", text: "Batayein kya banana hai. Baad mein bas likhein, jaise \"add dark mode toggle\"." }]).map(m =>
-    h("div", { className: "msg" + (m.who === "me" ? " me" : "") }, m.text,
-      m.action === "fix" && h("div", {}, btn("🩺 Auto-fix", autoFix, "go")),
-      m.action === "open" && h("div", {}, link("Open app", liveUrl())))));
-  box.scrollTop = box.scrollHeight;
+function progressCard(){
+  const stage=watch?.stage===2?"apk":watch?.stage===1?"code":buildStage;
+  const statuses=[stage==="idle"?"wait":stage==="plan"?"wait":stage==="error"?"bad":"ok",stage==="code"||stage==="plan"?"wait":stage==="error"?"bad":"ok",stage==="apk"?"wait":stage==="ready"?"ok":stage==="error"?"bad":"wait"];
+  const names=["Plan","Code Build","APK Ready"];
+  return h("div",{className:"card"},h("h3",{},"🚀 Build progress"),
+    h("div",{className:"stepper"},names.map((n,i)=>h("div",{className:"step"},h("strong",{},`${i+1}. ${n}`),h("span",{className:"pill "+statuses[i]},statuses[i]==="ok"?"Ready":statuses[i]==="wait"?"Running":"Error")))),
+    h("div",{className:"row"},watch&&btn("Open Actions",()=>go("builds")),stage==="ready"&&link("📦 Download APK",apkUrl()),stage==="error"&&btn("🩺 Auto-fix",autoFix,"go")));
 }
-
+function drawLog(){
+ const box=$("log");if(!box)return;
+ const items=chat.length?chat:[{who:"bot",text:"Batayein kya banana hai. Example: Build an expense manager with offline saving."}];
+ box.replaceChildren(...items.map(m=>h("div",{className:"msg"+(m.who==="me"?" me":"")},m.text,
+   m.action==="fix"&&h("div",{},btn("🩺 Auto-fix",autoFix,"go")),
+   m.action==="open"&&h("div",{},link("Open app",liveUrl())),
+   m.action==="apk"&&h("div",{},link("📦 Download APK",apkUrl())),
+   m.action==="progress"&&progressCard())));
+ box.scrollTop=box.scrollHeight;
+}
+function updateProgress(){if(tab==="chat")drawLog();}
 // ---------- free and local models ----------
 async function getJson(url, ms) {
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), Math.min(ms||25000,25000));
   try {
     const r = await fetch(url, { signal: ctl.signal, cache: "no-store" });
     if (!r.ok) throw new Error("HTTP " + r.status);
@@ -388,7 +453,7 @@ async function doctor() {
       return a.base && a.model && !seen.has(k) && seen.add(k);
     });
     if (before !== vault.apis.length) out.push(`${before - vault.apis.length} duplicate/adhoore API hataye`);
-    await Promise.allSettled(enabled().map(a => call(a, "Reply with OK", 30000)));
+    await Promise.allSettled(enabled().map(a => call(a, "Reply with OK", 25000)));
     for (const a of enabled()) {
       const state = health[a.id];
       if (/^(401|403) /.test(state?.t)) { a.on = false; out.push(`${a.label}: key reject hui, API band kiya`); }
@@ -415,16 +480,20 @@ async function doctor() {
 const choices = (key, list) => h("div", { className: "row" }, list.map(([v, t]) => btn(t, () => { form[key] = v; store("form", form); draw(); }, form[key] === v ? "on" : "")));
 const select = (value, list, onchange) => h("select", { onchange }, list.map(x => h("option", { value: x, textContent: x, selected: x === value })));
 const VIEWS = {
-  chat() {
-    const input = h("textarea", { rows: 2, placeholder: "App idea ya badlav likhein…", value: load("draft", ""), oninput: () => store("draft", input.value) });
-    const root = h("div", { id: "chat" },
-      h("div", { id: "log" }),
-      h("div", { className: "chips" }, ["Habit Tracker", "Expense Manager", "Quiz App", "Calculator"].map(n => btn(n, () => { input.value = `Build a polished ${n} with offline saving and dark mode.`; form.app = n; store("form", form); store("draft", input.value); draw(); })), btn("New chat", () => { if (confirm("Chat clear karein?")) { chat = []; store("chat", chat); drawLog(); } })),
-      h("input", { placeholder: "App name", value: form.app, maxLength: 40, oninput: e => { form.app = e.target.value; store("form", form); } }),
-      choices("target", [["both", "Web + APK"], ["web", "Web only"], ["apk", "APK only"]]),
-      choices("mode", [["auto", "Auto-failover"], ["team", "API team"], ["repo", "Repo agent only"]]),
-      h("div", { className: "mute" }, form.mode === "team" ? "Team mode: max 3 APIs parallel plan banayengi, ek API final spec synthesize karegi, aur max 2 independent reviewers parallel cross-check karenge. Is mode mein API calls zyada lag sakti hain." : form.mode === "auto" ? "Auto mode: selected role ke liye best available API try hogi; fail hone par next API fallback hogi." : "Repo Agent mode: dashboard AI planning skip karke request seedha GitHub agent ko bhejega."),
-      input, btn("Send and build", async () => { const t = input.value; if (vault.token && !busy) { input.value = ""; store("draft", ""); } await send(t); }, "go"));
+  builds(){const toggle=h("div",{className:"segment"},btn("⚡ Actions",()=>{buildsTab="actions";draw();},buildsTab==="actions"?"on":""),btn("📦 Releases",()=>{buildsTab="releases";draw();},buildsTab==="releases"?"on":""));const content=buildsTab==="actions"?VIEWS.actions():VIEWS.releases();const root=h("div",{},toggle,content);if(content.refresh)root.refresh=content.refresh;return root;},
+  chat(){
+    const input=h("textarea",{id:"chatInput",rows:2,placeholder:"App idea ya badlav likhein…",value:load("draft",""),oninput:()=>store("draft",input.value)});
+    const drawer=h("div",{className:"drawer",hidden:true},
+      h("div",{className:"chips"},["Habit Tracker","Expense Manager","Quiz App","Calculator"].map(n=>btn(n,()=>{input.value=`Build a polished ${n} with offline saving and dark mode.`;form.app=n;store("form",form);store("draft",input.value);input.focus();}))),
+      h("label",{},"App name",h("input",{value:form.app,placeholder:"AutoMind App",maxLength:40,oninput:e=>{form.app=e.target.value;store("form",form);}})),
+      h("label",{},"Target",choices("target",[["both","Web + APK"],["web","Web only"],["apk","APK only"]])),
+      h("label",{},"AI Mode",choices("mode",[["auto","Auto-failover"],["team","API team"],["repo","Repo agent only"]])),
+      h("div",{className:"mute"},form.mode==="team"?"Parallel planning + independent review.":"Selected mode ke hisaab se AI route hoga."));
+    const pill=btn(`⚙️ ${form.app||"Quick App"} • ${form.target==="apk"?"APK only":form.target==="web"?"Web only":"Web + APK"} • ${form.mode==="auto"?"Auto":form.mode==="team"?"API team":"Repo"} ▾`,()=>{drawer.hidden=!drawer.hidden;});
+    const sendButton=h("button",{id:"sendBtn",className:"go",onclick:async()=>{if(busy){stopActive();return;}const t=input.value;if(t){input.value="";store("draft","");}await send(t);}} ,"Send");
+    const root=h("div",{id:"chat"},h("div",{id:"log"}),h("div",{className:"chatComposer"},
+      h("div",{className:"quickbar"},pill,btn("+ New",()=>{if(confirm("New chat shuru karein?")){chat=[];store("chat",chat);drawLog();}})),
+      drawer,h("div",{className:"composerRow"},input,sendButton)));
     return root;
   },
   actions() {
@@ -460,31 +529,34 @@ const VIEWS = {
   apis() {
     if (!pin) {
       const p = h("input", { type: "password", placeholder: "PIN / passphrase (8+ characters)" });
+      const keep=h("input",{type:"checkbox",checked:keepUnlocked,onchange:()=>{keepUnlocked=keep.checked;}});
       return card(h("h3", {}, load("vault", null) ? "Vault unlock karein" : "Naya vault PIN banayein"), h("div", { className: "mute" }, "Token aur API keys is PIN se encrypt hokar isi phone mein rehte hain."), p,
+        h("label",{className:"row"},keep,"Is phone par hamesha unlocked rakhein (Keep unlocked)"),
         btn("Unlock", async () => { await unlock(p.value); header(); draw(); }, "go"),
         btn("Bhool gaye? Vault mitayein", () => { if (confirm("Saare saved keys mit jayenge. Pakka?")) { localStorage.removeItem("am2_vault"); draw(); } }));
     }
     const tk = h("input", { type: "password", value: vault.token, placeholder: "github_pat_…" });
     const autofix = h("input", { type: "checkbox", checked: !!form.autofix, style: "width:auto", onchange: () => { form.autofix = autofix.checked; store("form", form); } });
     return h("div", {},
+      card(h("h3", {}, "Vault session"),h("label",{className:"row"},h("input",{type:"checkbox",checked:keepUnlocked,onchange:e=>setKeepUnlocked(e.target.checked)}),"Is phone par hamesha unlocked rakhein (Keep unlocked)"),h("div",{className:"mute"},"Keep unlocked PIN ko is browser ke local storage mein rakhta hai. Shared phone par ise off rakhein.")),
       card(h("h3", {}, "GitHub token"), h("div", { className: "mute" }, "Fine-grained, sirf is repo: Contents + Actions read/write."), tk,
         h("div", { className: "row" }, btn("👁", () => tk.type = tk.type === "password" ? "text" : "password"),
           btn("Save", async () => { vault.token = tk.value.trim(); await saveVault(); toast("Token saved"); }, "go"),
           btn("Test", async () => { vault.token = tk.value.trim(); await gh(""); toast("GitHub connected"); header(); }),
           btn("Clear", async () => { vault.token = tk.value = ""; await saveVault(); }),
-          btn("Lock", () => { pin = ""; vault = { token: "", apis: [] }; health = {}; report = []; header(); draw(); }))),
+          btn("🔒 Lock", () => { pin="";vault={token:"",apis:[]};sessionStorage.removeItem("am2_spin");localStorage.removeItem("am2_keep_pin");setKeepUnlocked(false);report=[];header();draw(); }))),
       card(h("h3", {}, "🩺 Doctor"), h("div", { className: "mute" }, "Saved data, APIs, GitHub aur workflows jaanchta hai aur safe problems khud theek karta hai."),
         h("div", { className: "row" }, btn("Check and repair", doctor, "go"), btn("Auto-fix last build", autoFix)),
         h("label", { className: "row" }, autofix, "Build fail ho to khud fix try karein (max 2 baar)"),
         report.map(line => h("div", {}, "• " + line))),
       card(h("h3", {}, `AI pool: ${enabled().length} on, ${vault.apis.length} total`),
-        h("div", { className: "row" }, btn("Add API", () => editApi()), btn("Test all APIs", async () => { await Promise.allSettled(enabled().map(a => call(a, "Reply with OK", 30000))); draw(); }, "go"),
+        h("div", { className: "row" }, btn("Add API", () => editApi()), btn("Test all APIs", async () => { await Promise.allSettled(enabled().map(a => call(a, "Reply with OK", 25000))); draw(); }, "go"),
           btn("⚡ Load OpenRouter Free", loadFree), btn("🖥️ Detect Local AI", detectLocal)),
         h("div", { className: "mute" }, "CORS error wale provider browser se nahi chalenge. OpenRouter ya Gemini use karein, ya Repo agent only mode.")),
       vault.apis.map((a, i) => {
         const s = health[a.id] || { c: "", t: "Untested" };
         return card(h("h3", {}, `${i + 1}. ${a.label}${a.on ? "" : " (off)"}`), h("div", {}, dot(s.c), s.t), h("div", { className: "mute" }, `${a.model} | ${a.role} | ${a.base} | key …${a.key.slice(-4)}`),
-          h("div", { className: "row" }, btn("Test", async () => { try { await call(a, "Reply with OK", 30000); } finally { draw(); } }), btn("Edit", () => editApi(a)),
+          h("div", { className: "row" }, btn("Test", async () => { try { await call(a, "Reply with OK", 25000); } finally { draw(); } }), btn("Edit", () => editApi(a)),
             btn(a.on ? "Disable" : "Enable", async () => { a.on = !a.on; await saveVault(); draw(); }),
             btn("↑", async () => { if (i) { vault.apis.splice(i - 1, 0, ...vault.apis.splice(i, 1)); await saveVault(); draw(); } }),
             btn("↓", async () => { vault.apis.splice(i + 1, 0, ...vault.apis.splice(i, 1)); await saveVault(); draw(); }),
@@ -576,14 +648,22 @@ async function fillRuns(list) {
 }
 
 // ---------- shell ----------
-const TABS = [["chat", "💬 Chat"], ["actions", "⚡ Actions"], ["releases", "📦 Releases"], ["preview", "👁️ Preview"], ["apis", "🔑 APIs"], ["settings", "⚙️ Settings"]];
+const TABS=[["chat","💬","Chat"],["builds","⚡","Builds"],["preview","👁️","Preview"],["apis","🔑","APIs"],["settings","⚙️","Settings"]];
+function drawRepoMenu(){
+ const menu=$("repoMenu");if(!menu)return;menu.replaceChildren();
+ const title=h("div",{className:"mute"},"Recent repositories");
+ [...new Set(["automind-apps","automind-gb",cfg.name,...repos])].slice(0,8).forEach(name=>menu.append(btn(name,()=>{cfg.name=name;saveCfg({...cfg});menu.hidden=true;header();toast("Repository switched: "+name);},"")));
+ const input=h("input",{placeholder:"owner/repository",value:cfg.owner+"/"+cfg.name});
+ menu.append(title,input,btn("Switch repo",()=>{const v=input.value.trim().split("/");if(v.length!==2||!v.every(x=>/^[\\w.-]+$/.test(x)))throw new Error("owner/repo format likhein");cfg.owner=v[0];cfg.name=v[1];repos=[cfg.name,...repos.filter(x=>x!==cfg.name)].slice(0,8);store("repos",repos);saveCfg({...cfg});menu.hidden=true;header();toast("Repo switched");},"go"));
+}
 function header() {
   const ok = enabled().filter(a => health[a.id]?.c === "ok").length;
-  $("repo").textContent = cfg.name;
-  $("status").replaceChildren(dot(vault.token ? "ok" : "bad"), pin ? `Token, ${ok}/${enabled().length} APIs OK` : "Locked");
+  $("repo").textContent=cfg.name+" ▾";
+  $("status").replaceChildren(dot(vault.token?"ok":"bad"),pin?`${ok}/${enabled().length} APIs OK`:"Locked");
 }
 function draw() {
-  $("tabs").replaceChildren(...TABS.map(([id, t]) => h("button", { className: id === tab ? "on" : "", onclick: () => go(id) }, t)));
+  $("tabs").replaceChildren();
+  $("bottomNav").replaceChildren(...TABS.map(([id,ico,label])=>h("button",{className:id===tab?"on":"",onclick:()=>go(id)},h("span",{className:"ico"},ico),label)));
   try {
     $("view").replaceChildren(VIEWS[tab]());
     if (tab === "chat") drawLog();
@@ -599,11 +679,18 @@ setInterval(async () => {
   ticking = true;
   try {
     await checkWatch();
-    if (tab === "actions" && auto && vault.token) await $("view").firstChild.refresh?.();
+    if (tab === "builds" && buildsTab === "actions" && auto && vault.token) await $("view").firstChild.refresh?.();
   } catch (e) { note(e); /* next tick retries */ }
   ticking = false;
 }, 10000);
-repairState(); header(); draw();
+repairState();health=cacheHealthValid(health);persistHealth();drawRepoMenu();$("repo").addEventListener("click",()=>{$("repoMenu").hidden=!$("repoMenu").hidden;drawRepoMenu();});
+async function boot(){
+ let savedPin="";try{savedPin=sessionStorage.getItem("am2_spin")||"";}catch{}
+ if(!savedPin)savedPin=localStorage.getItem("am2_keep_pin")||"";
+ if(savedPin){try{await unlock(savedPin);toast("Vault silently unlocked");}catch(e){sessionStorage.removeItem("am2_spin");localStorage.removeItem("am2_keep_pin");note(e);}}
+ header();draw();
+}
+boot();
 </script>
 </body>
 </html>
