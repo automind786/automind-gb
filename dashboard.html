@@ -263,11 +263,7 @@ async function send(text) {
   busy = true; say("me", text);
   try {
     const since = new Date(Date.now() - 60000).toISOString();
-    if (form.target === "apk" && !text.trim()) {
-      await rebuildApk();
-      watch = { file: "build_apk.yml", since };
-      say("bot", "APK Only: maujooda web files se APK ban rahi hai. Is message ke code badlav lagu nahi honge; badlav ke liye Web target chunein.");
-    } else {
+    {
       say("bot", "Plan bana raha hoon…");
       const notes = [], spec = await makeSpec(text, notes);
       const prompt = `PROJECT TYPE: Static web app\nPROJECT NAME: ${appName()}\n\nEARLIER REQUESTS (keep these features):\n${earlier || "- none"}\n\nNEW REQUEST:\n${text}\n\nSPEC:\n${spec}\n\nRULES:\n- index.html, style.css, app.js only, with relative paths. index.html is the app itself and must not redirect to dashboard.html.\n- Improve the existing app; do not remove working features.\n- Never create or change dashboard.html or app_config.json.\n- Build id: ${Date.now()}\n`.replace(/^#/gm, " #");
