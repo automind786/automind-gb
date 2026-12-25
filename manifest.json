@@ -1,0 +1,9 @@
+{
+  "name": "AutoMind Studio",
+  "short_name": "AutoMind",
+  "start_url": "./dashboard.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117"
+}
