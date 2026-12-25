@@ -1,13 +1,11 @@
-name: Deploy Web
+name: Deploy AutoMind Studio Dashboard
 
 on:
   push:
     branches: [main]
-    paths: ["**.html", "**.css", "**.js"]
-  workflow_run:
-    workflows: ["Agent Build"]
-    types: [completed]
-    branches: [main]
+    paths:
+      - "dashboard.html"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -16,14 +14,11 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: automind-studio-pages
   cancel-in-progress: false
 
 jobs:
   deploy:
-    if: >-
-      github.event_name != 'workflow_run' ||
-      github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -31,14 +26,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
           persist-credentials: false
-      - name: Collect site files
+      - name: Publish dashboard as the Pages entry point
         run: |
-          rsync -am --exclude='.*' --exclude=_site --exclude=__pycache__ \
-            --exclude=tasks.json --exclude=lessons.json --exclude=app_config.json \
-            --exclude='*.py' --exclude='*.md' --exclude=requirements.txt \
-            --exclude=master_prompt.txt ./ _site/
+          set -euo pipefail
+          test -s dashboard.html
+          mkdir -p _site
+          cp dashboard.html _site/index.html
+          cp dashboard.html _site/dashboard.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

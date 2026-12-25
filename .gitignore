@@ -30,3 +30,6 @@ apkbuild/
 Thumbs.db
 .idea/
 .vscode/
+
+# Android local SDK config
+local.properties

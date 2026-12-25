@@ -74,8 +74,13 @@ function setKeepUnlocked(on){ keepUnlocked=!!on; if(keepUnlocked&&pin)localStora
 function stopActive(){ if(activeController){ activeController.abort(); toast("Request stop ho rahi hai…"); } }
 function renderSendState(){ const b=$("sendBtn"); if(!b)return; b.textContent=busy?"⏹ Stop":"Send"; b.className=busy?"stop":"go"; b.onclick=busy?stopActive:async()=>{const input=$("chatInput");const t=input.value;if(t){input.value="";store("draft","");}await send(t);}; }
 
-let cfg = { owner: "automind786", name: "automind-gb", branch: "main", pkg: "com.automind.generated", ...load("cfg", {}) };
-let form = { app: "", target: "both", mode: "auto", ...load("form", {}) };
+let cfg = { owner: "automind786", name: "automind-apps", branch: "main", pkg: "com.automind.generated", ...load("cfg", {}) };
+if (!localStorage.getItem("am2_repo_route_migrated")) {
+  if (cfg.name === "automind-gb") cfg.name = "automind-apps";
+  store("cfg", cfg);
+  localStorage.setItem("am2_repo_route_migrated", "1");
+}
+let form = { app: "", target: "web", mode: "auto", ...load("form", {}) };
 let chat = load("chat", []), vault = { token: "", apis: [] }, pin = "";
 let tab = "chat", busy = false, runFilter = "all", auto = true, watch = load("watch", null), toastTimer;
 let activeController = null, keepUnlocked = !!localStorage.getItem("am2_keep_pin");
@@ -171,7 +176,7 @@ async function putFile(path, text) {
 }
 const dispatch = (file, inputs = {}) => gh(`/actions/workflows/${file}/dispatches`, { method: "POST", body: JSON.stringify({ ref: cfg.branch, inputs }) });
 const appName = () => form.app.trim() || "AutoMind App";
-const rebuildApk = async () => { const since=new Date(Date.now()-60000).toISOString();await dispatch("build_apk.yml",{app_name:appName(),package_id:cfg.pkg});watch={file:"build_apk.yml",since,target:"apk",stage:2};store("watch",watch);buildStage="apk";say("bot","APK build shuru ho gayi. GitHub Actions complete hone par download link yahin milega.","progress");toast("APK build shuru"); };
+const rebuildApk = async () => { const since=new Date(Date.now()-60000).toISOString();await dispatch("build_apk.yml",{});watch={file:"build_apk.yml",since,target:"apk",stage:2};store("watch",watch);buildStage="apk";say("bot","APK build shuru ho gayi. GitHub Actions complete hone par download link yahin milega.","progress");toast("APK build shuru"); };
 
 // ---------- AI router ----------
 async function call(api, prompt, ms = 25000) {
@@ -238,13 +243,39 @@ async function route(prompt, role, notes, exclude = []) {
   }
   throw new Error(`Koi enabled API ${role} ke liye kaam nahi kar rahi`);
 }
+function detectBuildTarget(userPrompt, selectedTarget) {
+  const text = String(userPrompt || "").toLowerCase();
+  if (/^fix the errors from the last failed build/i.test(text)) return selectedTarget === "apk" ? "apk" : "web";
+  const wantsWeb = /\b(website|web app|webpage|web page|html|landing page|static site|github pages|pwa)\b/.test(text);
+  const wantsApk = /\b(apk|android|native app|android app|mobile app|kotlin|java app|gradle|play store)\b/.test(text)
+    || /\b(build|create|make|develop)\s+(an?\s+)?app\b/.test(text);
+  if (wantsApk && !wantsWeb) return "apk";
+  if (wantsWeb && !wantsApk) return "web";
+  return selectedTarget === "apk" ? "apk" : "web";
+}
+function buildStrictInstruction(target) {
+  if (target === "apk") return [
+    "STRICT TARGET: APK / NATIVE ANDROID ONLY.",
+    "Create or modify ONLY a native Android Gradle project: settings.gradle or settings.gradle.kts, root build.gradle(.kts), gradle.properties, app/** and gradle/**.",
+    "Use AndroidManifest.xml and Kotlin/Java Android source/resources. The project must build with `gradle assembleDebug`.",
+    "NEVER create or modify index.html, style.css, app.js, dashboard.html, standalone web pages, PWA files, or Pages workflows.",
+    "Do not create a web app and wrap it in Capacitor. This target requires a native Android Gradle project."
+  ].join("\n");
+  return [
+    "STRICT TARGET: STATIC WEB ONLY.",
+    "Create or modify ONLY the three root files: index.html, style.css, app.js.",
+    "Use static HTML, CSS, and vanilla JavaScript with relative paths.",
+    "NEVER create or modify Android/Gradle/Kotlin/Java project files, dashboard.html, APK files, or Android workflows.",
+    "Do not create a native Android project for this request."
+  ].join("\n");
+}
 async function makeSpec(request, notes) {
   const pool = enabled();
   if (form.mode === "repo" || !pool.length) {
     notes.push("Request seedha repo agent ko bheji ja rahi hai.");
     return request;
   }
-  const brief = "You write specs for a coding agent that builds a static mobile web app (index.html, style.css, app.js, no CDN, works offline). Reply with a concise, testable specification only, no source code. Keep all existing working features unless the request explicitly removes them.\n\n";
+  const brief = `You write a concise, testable implementation specification for the selected build target. ${buildStrictInstruction(form.target)} Reply with specification only, no source code. Preserve existing working features.\n\n`;
   try {
     if (form.mode !== "team" || pool.length === 1) {
       const result = await route(brief + request, "Planner / Architect", notes);
@@ -301,20 +332,25 @@ async function send(text) {
   if(!text){if(form.target==="apk"&&vault.token){await rebuildApk();return;}return;}
   if (!text.startsWith("Fix the errors from the last failed build")) { fixes = 0; store("fixes", 0); }
   if (!vault.token) { go("apis"); throw new Error("Pehle vault unlock karke GitHub token save karein"); }
+  form.target = detectBuildTarget(text, form.target);
+  store("form", form);
+  const target = form.target;
   const earlier = chat.filter(m => m.who === "me").slice(-5).map(m => "- " + m.text.slice(0, 600)).join("\n");
   busy = true; activeController = new AbortController(); buildStage="plan"; say("me", text); renderSendState(); updateProgress();
   try {
     const since = new Date(Date.now() - 60000).toISOString();
-    say("bot", "Plan bana raha hoon…", "progress");
+    say("bot", `Plan bana raha hoon… Target: ${target.toUpperCase()}`, "progress");
       const notes = [], spec = await makeSpec(text, notes);
       if(activeController?.signal.aborted) throw new DOMException("Request cancelled","AbortError");
       buildStage="code"; updateProgress();
-      const prompt = `PROJECT TYPE: Static web app\nPROJECT NAME: ${appName()}\n\nEARLIER REQUESTS (keep these features):\n${earlier || "- none"}\n\nNEW REQUEST:\n${text}\n\nSPEC:\n${spec}\n\nRULES:\n- index.html, style.css, app.js only, with relative paths. index.html is the app itself and must not redirect to dashboard.html.\n- Improve the existing app; do not remove working features.\n- Never create or change dashboard.html or app_config.json.\n- Build id: ${Date.now()}\n`.replace(/^#/gm, " #");
-      await putFile("app_config.json", JSON.stringify({ app_name: appName(), package_id: cfg.pkg, target: form.target === "web" ? "web" : "apk" }, null, 2) + "\n");
-      await putFile("master_prompt.txt", prompt); // this push starts Agent Build
-      watch = { file: "agent_build.yml", since, target: form.target, stage: 1 };
+      const strict = buildStrictInstruction(target);
+      const prompt = `BUILD TARGET: ${target.toUpperCase()}\nPROJECT NAME: ${appName()}\n\n${strict}\n\nEARLIER REQUESTS (keep relevant features):\n${earlier || "- none"}\n\nNEW REQUEST:\n${text}\n\nSPEC:\n${spec}\n\nFINAL NON-NEGOTIABLE RULES:\n- Follow the selected target only; do not create files for the other target.\n- Never create or change dashboard.html, app_config.json, agent_runner.py, requirements.txt, or workflow files.\n- Improve existing working target files; do not remove working features.\n- Build id: ${Date.now()}\n`.replace(/^#/gm, " #");
+      await putFile("app_config.json", JSON.stringify({ app_name: appName(), package_id: cfg.pkg, target }, null, 2) + "\n");
+      await putFile("master_prompt.txt", prompt);
+      await dispatch("agent_build.yml", { target });
+      watch = { file: "agent_build.yml", since, target, stage: 1 };
       const progressMessage=[...chat].reverse().find(m=>m.action==="progress");
-      if(progressMessage)progressMessage.text=notes.join("\n")+"\n\nmaster_prompt.txt update ho gaya. Agent Build shuru ho raha hai; result yahin bataunga.";
+      if(progressMessage)progressMessage.text=notes.join("\n")+"\n\nStrict "+target.toUpperCase()+" target ke saath Agent Build dispatch ho gaya. Sirf matching downstream workflow chalega.";
       store("chat",chat);drawLog();
     store("watch", watch);
   } catch (e) { say("bot", e.name === "AbortError" ? "⏹ Request stop kar di." : "❌ " + e.message); buildStage="error"; updateProgress(); }
@@ -333,7 +369,6 @@ async function autoFix() {
     detail=failedJobs.map(j=>`JOB: ${j.name}\\n`+(j.steps||[]).filter(st=>st.conclusion==="failure").map(st=>`FAILED STEP: ${st.name} (conclusion: ${st.conclusion})`).join("\n")).join("\\n\\n");
     if(!detail) detail=`Workflow ${failed.name} #${failed.run_number} failed. Run URL: ${failed.html_url}. Inspect workflow logs and identify the failed step.`;
   }
-  form.target=form.target==="apk"?"both":form.target;
   await send("Fix the errors from the last failed build. Change only what is broken.\\n"+detail);
 }
 async function checkWatch() {
@@ -342,22 +377,23 @@ async function checkWatch() {
   const data=await gh(`/actions/workflows/${current.file}/runs?per_page=8`);
   const run=(data.workflow_runs||[]).filter(r=>r.created_at>=current.since.slice(0,19)+"Z").sort((x,y)=>new Date(x.created_at)-new Date(y.created_at)).pop();
   if(!run||run.status!=="completed")return;
-  if(current.file==="agent_build.yml"&&run.conclusion==="success"&&(current.target==="both"||current.target==="apk")){
-    say("bot",`✅ Code Build #${run.run_number} complete. Stage 2: APK build shuru…`);
-    await dispatch("build_apk.yml",{app_name:appName(),package_id:cfg.pkg});
-    watch={file:"build_apk.yml",since:run.updated_at||new Date().toISOString(),target:current.target,stage:2};store("watch",watch);buildStage="apk";updateProgress();return;
+  if(current.file==="agent_build.yml"&&run.conclusion==="success"){
+    const downstream=current.target==="apk"?"build_apk.yml":"pages.yml";
+    say("bot",`✅ Agent Build #${run.run_number} complete. GitHub Actions ne sirf ${downstream} dispatch kiya hai.`);
+    watch={file:downstream,since:run.updated_at||new Date().toISOString(),target:current.target,stage:2};
+    store("watch",watch);buildStage=current.target==="apk"?"apk":"deploy";updateProgress();return;
   }
   watch=null;store("watch",null);
   const ok=run.conclusion==="success";
-  say("bot",`${ok?"✅":"❌"} ${run.name} #${run.run_number}: ${run.conclusion}\\n${run.html_url}`,ok?(current.file==="build_apk.yml"?"apk":"open"):"fix");
-  buildStage=ok?(current.file==="build_apk.yml"?"ready":"done"):"error";updateProgress();
+  say("bot",`${ok?"✅":"❌"} ${run.name} #${run.run_number}: ${run.conclusion}\\n${run.html_url}`,ok?(current.target==="apk"?"apk":"open"):"fix");
+  buildStage=ok?(current.target==="apk"?"ready":"done"):"error";updateProgress();
   if(ok){fixes=0;store("fixes",0);}
   else if(form.autofix&&run.conclusion==="failure"&&current.file==="agent_build.yml"&&fixes<2){store("fixes",++fixes);say("bot",`🩺 Auto-fix koshish ${fixes}/2`);await autoFix();}
 }
 function progressCard(){
   const stage=watch?.stage===2?"apk":watch?.stage===1?"code":buildStage;
-  const statuses=[stage==="idle"?"wait":stage==="plan"?"wait":stage==="error"?"bad":"ok",stage==="code"||stage==="plan"?"wait":stage==="error"?"bad":"ok",stage==="apk"?"wait":stage==="ready"?"ok":stage==="error"?"bad":"wait"];
-  const names=["Plan","Code Build","APK Ready"];
+  const statuses=[stage==="idle"?"wait":stage==="plan"?"wait":stage==="error"?"bad":"ok",stage==="code"||stage==="plan"?"wait":stage==="error"?"bad":"ok",stage==="apk"?"wait":(stage==="ready"||stage==="done")?"ok":stage==="error"?"bad":"wait"];
+  const names=["Plan","Agent Build",form.target==="apk"?"Native APK":"Web Deploy"];
   return h("div",{className:"card"},h("h3",{},"🚀 Build progress"),
     h("div",{className:"stepper"},names.map((n,i)=>h("div",{className:"step"},h("strong",{},`${i+1}. ${n}`),h("span",{className:"pill "+statuses[i]},statuses[i]==="ok"?"Ready":statuses[i]==="wait"?"Running":"Error")))),
     h("div",{className:"row"},watch&&btn("Open Actions",()=>go("builds")),stage==="ready"&&link("📦 Download APK",apkUrl()),stage==="error"&&btn("🩺 Auto-fix",autoFix,"go")));
@@ -430,12 +466,12 @@ function repairState() {
     chat = Array.isArray(chat) ? chat.filter(m => isObj(m) && typeof m.text === "string") : [];
     done.push("Chat history theek ki");
   }
-  if (!["both", "web", "apk"].includes(form.target) || !["auto", "team", "repo"].includes(form.mode) || typeof form.app !== "string") {
-    form = { ...form, app: String(form.app || ""), target: "both", mode: "auto" };
+  if (!["web", "apk"].includes(form.target) || !["auto", "team", "repo"].includes(form.mode) || typeof form.app !== "string") {
+    form = { ...form, app: String(form.app || ""), target: "web", mode: "auto" };
     done.push("Chat options reset kiye");
   }
   if (![cfg.owner, cfg.name].every(v => /^[\w.-]+$/.test(v)) || !/^[\w./-]+$/.test(cfg.branch) || !/^[a-z]\w*(\.[a-z]\w*)+$/.test(cfg.pkg)) {
-    cfg = { owner: "automind786", name: "automind-gb", branch: "main", pkg: "com.automind.generated" };
+    cfg = { owner: "automind786", name: "automind-apps", branch: "main", pkg: "com.automind.generated" };
     done.push("Repo settings default par laaye");
   }
   if (watch && !(Date.now() - new Date(watch.since) < 7200000)) { watch = null; done.push("Purana atka hua build tracker hataya"); }
@@ -486,7 +522,7 @@ const VIEWS = {
     const drawer=h("div",{className:"drawer",hidden:true},
       h("div",{className:"chips"},["Habit Tracker","Expense Manager","Quiz App","Calculator"].map(n=>btn(n,()=>{input.value=`Build a polished ${n} with offline saving and dark mode.`;form.app=n;store("form",form);store("draft",input.value);input.focus();}))),
       h("label",{},"App name",h("input",{value:form.app,placeholder:"AutoMind App",maxLength:40,oninput:e=>{form.app=e.target.value;store("form",form);}})),
-      h("label",{},"Target",choices("target",[["both","Web + APK"],["web","Web only"],["apk","APK only"]])),
+      h("label",{},"Target",choices("target",[["web","Web only"],["apk","APK only"]])),
       h("label",{},"AI Mode",choices("mode",[["auto","Auto-failover"],["team","API team"],["repo","Repo agent only"]])),
       h("div",{className:"mute"},form.mode==="team"?"Parallel planning + independent review.":"Selected mode ke hisaab se AI route hoga."));
     const pill=btn(`⚙️ ${form.app||"Quick App"} • ${form.target==="apk"?"APK only":form.target==="web"?"Web only":"Web + APK"} • ${form.mode==="auto"?"Auto":form.mode==="team"?"API team":"Repo"} ▾`,()=>{drawer.hidden=!drawer.hidden;});
@@ -590,7 +626,7 @@ const VIEWS = {
           if (pin) out.vault = secrets.checked ? vault : { token: "", apis: vault.apis.map(a => ({ ...a, key: "" })) };
           h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)])), download: "automind-config.json" }).click();
         }), h("div", {}, "Import", file)),
-      card(h("h3", {}, "Quick tools"), h("div", { className: "row" }, link("Repo", repoUrl()), link("Actions secrets", repoUrl() + "/settings/secrets/actions"), link("Pages settings", repoUrl() + "/settings/pages"), btn("Run Agent Build", async () => { await dispatch("agent_build.yml"); toast("Agent Build shuru"); }))));
+      card(h("h3", {}, "Quick tools"), h("div", { className: "row" }, link("Repo", repoUrl()), link("Actions secrets", repoUrl() + "/settings/secrets/actions"), link("Pages settings", repoUrl() + "/settings/pages"), btn("Run Agent Build", async () => { const target=detectBuildTarget("",form.target); await dispatch("agent_build.yml",{target}); toast("Agent Build ("+target+") shuru"); }))));
   }
 };
 function saveCfg(next) {
