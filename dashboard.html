@@ -263,7 +263,7 @@ async function send(text) {
   busy = true; say("me", text);
   try {
     const since = new Date(Date.now() - 60000).toISOString();
-    if (form.target === "apk") {
+    if (form.target === "apk" && !text.trim()) {
       await rebuildApk();
       watch = { file: "build_apk.yml", since };
       say("bot", "APK Only: maujooda web files se APK ban rahi hai. Is message ke code badlav lagu nahi honge; badlav ke liye Web target chunein.");
