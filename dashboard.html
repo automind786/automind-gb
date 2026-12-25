@@ -197,6 +197,7 @@ function say(who, text, action) { chat.push({ who, text, action }); chat = chat.
 async function send(text) {
   text = text.trim();
   if (!text || busy) return;
+  if (!text.startsWith("Fix the errors from the last failed build")) { fixes = 0; store("fixes", 0); }
   if (!vault.token) { go("apis"); throw new Error("Pehle vault unlock karke GitHub token save karein"); }
   const earlier = chat.filter(m => m.who === "me").slice(-5).map(m => "- " + m.text.slice(0, 600)).join("\n");
   busy = true; say("me", text);
@@ -234,6 +235,12 @@ async function checkWatch() {
   const ok = run.conclusion === "success";
   watch = null; store("watch", null);
   say("bot", `${ok ? "✅" : "❌"} ${run.name} #${run.run_number}: ${run.conclusion}\n${run.html_url}`, ok ? "open" : "fix");
+  if (ok) { fixes = 0; store("fixes", 0); }
+  else if (form.autofix && run.conclusion === "failure" && run.path?.endsWith("agent_build.yml") && fixes < 2) {
+    store("fixes", ++fixes);
+    say("bot", `🩺 Auto-fix koshish ${fixes}/2`);
+    await autoFix();
+  }
 }
 function drawLog() {
   const box = $("log");
@@ -243,6 +250,109 @@ function drawLog() {
       m.action === "fix" && h("div", {}, btn("🩺 Auto-fix", autoFix, "go")),
       m.action === "open" && h("div", {}, link("Open app", liveUrl())))));
   box.scrollTop = box.scrollHeight;
+}
+
+// ---------- free and local models ----------
+async function getJson(url, ms) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return await r.json();
+  } finally { clearTimeout(timer); }
+}
+const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+async function loadFree() {
+  const source = vault.apis.find(a => a.base.includes("openrouter.ai") && a.key);
+  if (!source) return toast("Pehle ek OpenRouter API key add karein", true);
+  let data;
+  try { ({ data } = await getJson("https://openrouter.ai/api/v1/models", 10000)); }
+  catch { throw new Error("OpenRouter model list nahi mili. Internet check karke dobara try karein."); }
+  if (!pin) return; // vault was locked while loading
+  const have = new Set(vault.apis.filter(a => a.base.includes("openrouter.ai")).map(a => a.model));
+  const free = [...new Set((data || []).filter(m => typeof m.id === "string"
+    && (m.id.endsWith(":free") || (m.pricing?.prompt === "0" && m.pricing?.completion === "0"))
+    && (m.architecture?.output_modalities || ["text"]).includes("text")).map(m => m.id))]
+    .filter(id => !have.has(id)).slice(0, 5);
+  vault.apis.push(...free.map(id => ({ id: newId(), label: "Free: " + id.split("/").pop().replace(":free", ""), kind: "openai", base: "https://openrouter.ai/api/v1", model: id, key: source.key, role: "All-Rounder", on: true })));
+  if (free.length) await saveVault();
+  draw();
+  toast(free.length ? `${free.length} free models add hue` : "Koi naya free model nahi mila");
+}
+async function detectLocal() {
+  const base = "http://127.0.0.1:8080/v1";
+  let d;
+  try { d = await getJson(base + "/models", 3000); }
+  catch { return toast("Local AI server (127.0.0.1:8080) band hai", true); }
+  if (!pin) return;
+  if (vault.apis.some(a => a.base.replace(/\/+$/, "") === base)) return toast("Local Termux AI pehle se juda hai");
+  vault.apis.push({ id: newId(), label: "Local Termux AI", kind: "openai", base, model: d?.data?.[0]?.id || "local-model", key: "", role: "All-Rounder", on: true });
+  await saveVault();
+  draw();
+  toast("Local Termux AI connected!");
+}
+
+// ---------- doctor: find problems and repair the safe ones ----------
+const errors = [];
+let report = [], fixes = load("fixes", 0);
+function note(e) {
+  errors.push(String(e?.message || e).slice(0, 200));
+  if (errors.length > 20) errors.shift();
+}
+addEventListener("error", e => { note(e.error || e.message); toast("Ek error aaya. APIs tab mein Doctor chalayein.", true); });
+addEventListener("unhandledrejection", e => { e.preventDefault(); note(e.reason); toast(String(e.reason?.message || e.reason), true); });
+
+// Repairs damaged saved data. The encrypted vault is never deleted here.
+function repairState() {
+  const done = [], isObj = v => v && typeof v === "object" && !Array.isArray(v);
+  if (!Array.isArray(chat) || chat.some(m => !isObj(m) || typeof m.text !== "string")) {
+    chat = Array.isArray(chat) ? chat.filter(m => isObj(m) && typeof m.text === "string") : [];
+    done.push("Chat history theek ki");
+  }
+  if (!["both", "web", "apk"].includes(form.target) || !["auto", "team", "repo"].includes(form.mode) || typeof form.app !== "string") {
+    form = { ...form, app: String(form.app || ""), target: "both", mode: "auto" };
+    done.push("Chat options reset kiye");
+  }
+  if (![cfg.owner, cfg.name].every(v => /^[\w.-]+$/.test(v)) || !/^[\w./-]+$/.test(cfg.branch) || !/^[a-z]\w*(\.[a-z]\w*)+$/.test(cfg.pkg)) {
+    cfg = { owner: "automind786", name: "automind-gb", branch: "main", pkg: "com.automind.generated" };
+    done.push("Repo settings default par laaye");
+  }
+  if (watch && !(Date.now() - new Date(watch.since) < 7200000)) { watch = null; done.push("Purana atka hua build tracker hataya"); }
+  if (done.length) try { store("chat", chat); store("form", form); store("cfg", cfg); store("watch", watch); } catch (e) { note(e); }
+  return done;
+}
+async function doctor() {
+  report = ["Jaanch chal rahi hai…"]; draw();
+  const out = repairState();
+  try {
+    if (!navigator.onLine) throw new Error("Internet band hai");
+    const before = vault.apis.length, seen = new Set();
+    vault.apis = vault.apis.filter(a => {
+      const k = [a.base, a.model, a.key, a.role].join("|");
+      return a.base && a.model && !seen.has(k) && seen.add(k);
+    });
+    if (before !== vault.apis.length) out.push(`${before - vault.apis.length} duplicate/adhoore API hataye`);
+    await Promise.allSettled(enabled().map(a => call(a, "Reply with OK", 30000)));
+    for (const a of enabled()) {
+      const state = health[a.id];
+      if (/^(401|403) /.test(state?.t)) { a.on = false; out.push(`${a.label}: key reject hui, API band kiya`); }
+      else if (state && state.c !== "ok") out.push(`${a.label}: ${state.t}`);
+    }
+    await saveVault();
+    if (!vault.token) throw new Error("GitHub token save karein");
+    await gh("");
+    out.push("GitHub connection theek hai");
+    const { workflows } = await gh("/actions/workflows?per_page=100");
+    for (const file of ["agent_build.yml", "build_apk.yml"]) {
+      const w = workflows.find(x => x.path.endsWith("/" + file));
+      if (!w) out.push(`${file} repo mein nahi hai`);
+      else if (w.state !== "active") { await gh(`/actions/workflows/${w.id}/enable`, { method: "PUT" }); out.push(`${file} dobara enable kiya`); }
+    }
+    const last = (await gh("/actions/workflows/agent_build.yml/runs?per_page=1")).workflow_runs[0];
+    if (last?.conclusion === "failure") out.push("Pichla build fail hua tha: neeche Auto-fix dabayein");
+  } catch (e) { out.push("❌ " + e.message); }
+  if (errors.length) out.push("App errors: " + [...new Set(errors.splice(0))].join("; "));
+  report = out; header(); draw();
 }
 
 // ---------- tabs ----------
@@ -298,14 +408,22 @@ const VIEWS = {
         btn("Bhool gaye? Vault mitayein", () => { if (confirm("Saare saved keys mit jayenge. Pakka?")) { localStorage.removeItem("am2_vault"); draw(); } }));
     }
     const tk = h("input", { type: "password", value: vault.token, placeholder: "github_pat_…" });
+    const autofix = h("input", { type: "checkbox", checked: !!form.autofix, style: "width:auto", onchange: () => { form.autofix = autofix.checked; store("form", form); } });
     return h("div", {},
       card(h("h3", {}, "GitHub token"), h("div", { className: "mute" }, "Fine-grained, sirf is repo: Contents + Actions read/write."), tk,
         h("div", { className: "row" }, btn("👁", () => tk.type = tk.type === "password" ? "text" : "password"),
           btn("Save", async () => { vault.token = tk.value.trim(); await saveVault(); toast("Token saved"); }, "go"),
           btn("Test", async () => { vault.token = tk.value.trim(); await gh(""); toast("GitHub connected"); header(); }),
-          btn("Clear", async () => { vault.token = tk.value = ""; await saveVault(); }))),
-      h("div", { className: "row" }, btn("Add API", () => editApi()), btn("Test all APIs", async () => { await Promise.allSettled(enabled().map(a => call(a, "Reply with OK", 30000))); draw(); }, "go"), btn("Lock", () => { pin = ""; vault = { token: "", apis: [] }; health = {}; header(); draw(); })),
-      h("div", { className: "mute" }, "CORS error wale provider browser se nahi chalenge. OpenRouter ya Gemini use karein, ya Repo agent only mode."),
+          btn("Clear", async () => { vault.token = tk.value = ""; await saveVault(); }),
+          btn("Lock", () => { pin = ""; vault = { token: "", apis: [] }; health = {}; report = []; header(); draw(); }))),
+      card(h("h3", {}, "🩺 Doctor"), h("div", { className: "mute" }, "Saved data, APIs, GitHub aur workflows jaanchta hai aur safe problems khud theek karta hai."),
+        h("div", { className: "row" }, btn("Check and repair", doctor, "go"), btn("Auto-fix last build", autoFix)),
+        h("label", { className: "row" }, autofix, "Build fail ho to khud fix try karein (max 2 baar)"),
+        report.map(line => h("div", {}, "• " + line))),
+      card(h("h3", {}, `AI pool: ${enabled().length} on, ${vault.apis.length} total`),
+        h("div", { className: "row" }, btn("Add API", () => editApi()), btn("Test all APIs", async () => { await Promise.allSettled(enabled().map(a => call(a, "Reply with OK", 30000))); draw(); }, "go"),
+          btn("⚡ Load OpenRouter Free", loadFree), btn("🖥️ Detect Local AI", detectLocal)),
+        h("div", { className: "mute" }, "CORS error wale provider browser se nahi chalenge. OpenRouter ya Gemini use karein, ya Repo agent only mode.")),
       vault.apis.map((a, i) => {
         const s = health[a.id] || { c: "", t: "Untested" };
         return card(h("h3", {}, `${i + 1}. ${a.label}${a.on ? "" : " (off)"}`), h("div", {}, dot(s.c), s.t), h("div", { className: "mute" }, `${a.model} | ${a.role} | ${a.base} | key …${a.key.slice(-4)}`),
@@ -409,8 +527,13 @@ function header() {
 }
 function draw() {
   $("tabs").replaceChildren(...TABS.map(([id, t]) => h("button", { className: id === tab ? "on" : "", onclick: () => go(id) }, t)));
-  $("view").replaceChildren(VIEWS[tab]());
-  if (tab === "chat") drawLog();
+  try {
+    $("view").replaceChildren(VIEWS[tab]());
+    if (tab === "chat") drawLog();
+  } catch (e) {
+    note(e);
+    $("view").replaceChildren(card(h("h3", {}, "Yeh tab khul nahi paya"), e.message, h("div", {}, btn("Repair and reload", () => { repairState(); location.reload(); }, "go"))));
+  }
 }
 function go(id) { tab = id; draw(); }
 let ticking = false;
@@ -420,10 +543,10 @@ setInterval(async () => {
   try {
     await checkWatch();
     if (tab === "actions" && auto && vault.token) await $("view").firstChild.refresh?.();
-  } catch { /* next tick retries */ }
+  } catch (e) { note(e); /* next tick retries */ }
   ticking = false;
 }, 10000);
-header(); draw();
+repairState(); header(); draw();
 </script>
 </body>
 </html>
