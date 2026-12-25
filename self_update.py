@@ -40,14 +40,14 @@ def apply_edits(code: str, edits: list) -> str:
 
 def main() -> int:
     key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not key:
-        agent.log("ERROR: GEMINI_API_KEY is missing")
+    brain = agent.Brain(key)
+    if not brain.providers:
+        agent.log("ERROR: configure at least one supported AI provider secret")
         return 1
     lessons = agent.load_lessons()
     if not lessons:
         agent.log("No lessons yet, nothing to improve")
         return 0
-    brain = agent.Brain(key)
     source = TARGET.read_text(encoding="utf-8")
     prompt = f"""Below is the source of a build agent and its record of past problems.
 Make ONE focused improvement that would prevent a recurring problem in the agent
@@ -61,7 +61,7 @@ SOURCE:
 JSON shape: {{"summary": "...", "edits": [{{"old": "exact unique text", "new": "..."}}]}}"""
     error = ""
     for attempt in range(agent.MAX_RETRIES):
-        data = brain.ask_json(prompt + error)
+        data = brain.ask_json(prompt + error, role="planner")
         if not data.get("edits"):
             agent.log("No agent change needed")
             return 0

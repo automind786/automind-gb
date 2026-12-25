@@ -1,0 +1,64 @@
+name: AutoMind CI
+
+on:
+  push:
+    paths:
+      - "**.py"
+      - "**.html"
+      - "**.css"
+      - "**.js"
+      - "**.json"
+      - "**.yml"
+      - "**.yaml"
+      - "requirements.txt"
+      - "master_prompt.txt"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install Python dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+      - name: Compile Python sources
+        run: python -m compileall -q -x '(^|/)(__pycache__|agent_out)(/|$)' .
+      - name: Offline self-test (no paid API keys required)
+        run: python selftest.py
+      - name: Check app JavaScript syntax
+        run: node --check app.js
+      - name: Check dashboard JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("dashboard.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", html, re.I | re.S)
+          if not scripts:
+              raise SystemExit("dashboard.html has no inline script")
+          Path("/tmp/dashboard-check.js").write_text("\n".join(scripts), encoding="utf-8")
+          PY
+          node --check /tmp/dashboard-check.js
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Strict browser smoke tests
+        run: python web_check.py

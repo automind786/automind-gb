@@ -8,7 +8,7 @@ on:
         required: false
         default: ""
       enable_search:
-        description: "Use Google Search on stubborn errors"
+        description: "Use Google Search on stubborn errors (Gemini required)"
         type: boolean
         default: false
   push:
@@ -28,7 +28,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     outputs:
       status: ${{ steps.agent.outputs.status }}
     steps:
@@ -36,12 +36,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
 
       - name: Install Godot (only for Godot projects)
         run: |
@@ -53,18 +55,78 @@ jobs:
             godot --version
           fi
 
-      - name: Run agent
+      - name: Install Chromium for web app testing
+        run: |
+          if ! find . -name project.godot | grep -q .; then
+            python -m playwright install --with-deps chromium
+          fi
+
+      - name: Run multi-provider agent
         id: agent
         env:
+          # Add any combination of these repository secrets. No single vendor is required.
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CUSTOM_AI_API_KEY: ${{ secrets.CUSTOM_AI_API_KEY }}
+          CUSTOM_AI_BASE_URL: ${{ vars.CUSTOM_AI_BASE_URL }}
+          CUSTOM_AI_MODEL: ${{ vars.CUSTOM_AI_MODEL }}
+          CUSTOM_AI_PLANNER_MODEL: ${{ vars.CUSTOM_AI_PLANNER_MODEL }}
+          CUSTOM_AI_CODER_MODEL: ${{ vars.CUSTOM_AI_CODER_MODEL }}
+          CUSTOM_AI_REVIEW_MODEL: ${{ vars.CUSTOM_AI_REVIEW_MODEL }}
+          CUSTOM_AI_REVIEWER_MODEL: ${{ vars.CUSTOM_AI_REVIEWER_MODEL }}
+          CUSTOM_AI_FAST_MODEL: ${{ vars.CUSTOM_AI_FAST_MODEL }}
+          OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
+          ANTHROPIC_BASE_URL: ${{ vars.ANTHROPIC_BASE_URL }}
+          DEEPSEEK_BASE_URL: ${{ vars.DEEPSEEK_BASE_URL }}
+          OPENROUTER_BASE_URL: ${{ vars.OPENROUTER_BASE_URL }}
+          GROQ_BASE_URL: ${{ vars.GROQ_BASE_URL }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           GEMINI_FALLBACK_MODEL: ${{ vars.GEMINI_FALLBACK_MODEL }}
+          GEMINI_PLANNER_MODEL: ${{ vars.GEMINI_PLANNER_MODEL }}
+          GEMINI_CODER_MODEL: ${{ vars.GEMINI_CODER_MODEL }}
+          GEMINI_REVIEW_MODEL: ${{ vars.GEMINI_REVIEW_MODEL }}
+          GEMINI_FAST_MODEL: ${{ vars.GEMINI_FAST_MODEL }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          OPENAI_PLANNER_MODEL: ${{ vars.OPENAI_PLANNER_MODEL }}
+          OPENAI_REVIEW_MODEL: ${{ vars.OPENAI_REVIEW_MODEL }}
+          OPENAI_CODER_MODEL: ${{ vars.OPENAI_CODER_MODEL }}
+          OPENAI_FAST_MODEL: ${{ vars.OPENAI_FAST_MODEL }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          ANTHROPIC_PLANNER_MODEL: ${{ vars.ANTHROPIC_PLANNER_MODEL }}
+          ANTHROPIC_REVIEW_MODEL: ${{ vars.ANTHROPIC_REVIEW_MODEL }}
+          ANTHROPIC_CODER_MODEL: ${{ vars.ANTHROPIC_CODER_MODEL }}
+          ANTHROPIC_FAST_MODEL: ${{ vars.ANTHROPIC_FAST_MODEL }}
+          DEEPSEEK_MODEL: ${{ vars.DEEPSEEK_MODEL }}
+          DEEPSEEK_PLANNER_MODEL: ${{ vars.DEEPSEEK_PLANNER_MODEL }}
+          DEEPSEEK_CODER_MODEL: ${{ vars.DEEPSEEK_CODER_MODEL }}
+          DEEPSEEK_REVIEW_MODEL: ${{ vars.DEEPSEEK_REVIEW_MODEL }}
+          DEEPSEEK_FAST_MODEL: ${{ vars.DEEPSEEK_FAST_MODEL }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+          OPENROUTER_PLANNER_MODEL: ${{ vars.OPENROUTER_PLANNER_MODEL }}
+          OPENROUTER_CODER_MODEL: ${{ vars.OPENROUTER_CODER_MODEL }}
+          OPENROUTER_REVIEW_MODEL: ${{ vars.OPENROUTER_REVIEW_MODEL }}
+          OPENROUTER_FAST_MODEL: ${{ vars.OPENROUTER_FAST_MODEL }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+          GROQ_PLANNER_MODEL: ${{ vars.GROQ_PLANNER_MODEL }}
+          GROQ_CODER_MODEL: ${{ vars.GROQ_CODER_MODEL }}
+          GROQ_REVIEW_MODEL: ${{ vars.GROQ_REVIEW_MODEL }}
+          GROQ_FAST_MODEL: ${{ vars.GROQ_FAST_MODEL }}
+          AI_TEAM_SIZE: ${{ vars.AI_TEAM_SIZE || '3' }}
+          AI_REVIEWERS: ${{ vars.AI_REVIEWERS || '2' }}
+          AI_REQUEST_TIMEOUT: ${{ vars.AI_REQUEST_TIMEOUT || '150' }}
+          MAX_API_CALLS: ${{ vars.MAX_API_CALLS || '120' }}
           BUILD_COMMAND: ${{ inputs.build_command }}
           ENABLE_SEARCH: ${{ inputs.enable_search }}
         run: python -u agent_runner.py
 
       - name: Create patch
         run: |
+          mkdir -p agent_out
+          test -f agent_out/changed.txt
           git add -f --pathspec-from-file=agent_out/changed.txt
           git diff --cached --binary > agent_out/changes.patch
 
@@ -72,6 +134,7 @@ jobs:
         with:
           name: agent-patch
           path: agent_out/changes.patch
+          if-no-files-found: error
 
       - name: Upload APK (if one was built)
         uses: actions/upload-artifact@v7
@@ -106,7 +169,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git apply --index --binary \
             --exclude='.github/*' --exclude='agent_runner.py' \
-            --exclude='requirements.txt' --exclude='master_prompt.txt' "$patch"
+            --exclude='requirements.txt' --exclude='master_prompt.txt' \
+            --exclude='self_update.py' --exclude='selftest.py' --exclude='web_check.py' \
+            --exclude='dashboard.html' --exclude='app_config.json' "$patch"
           git diff --cached --quiet && { echo "Nothing to commit"; exit 0; }
           git commit -m "agent: run ${GITHUB_RUN_NUMBER} (${STATUS}) [skip ci]"
           if [ "$STATUS" = "success" ] || [[ "$BRANCH" == agent/* ]]; then
@@ -114,6 +179,15 @@ jobs:
             git push origin "HEAD:$BRANCH"
           else
             git push origin "HEAD:refs/heads/agent/wip-${GITHUB_RUN_ID}"
+            wip="$(git rev-parse HEAD)"
+            git checkout -q -B "$BRANCH" "origin/$BRANCH"
+            if git cat-file -e "$wip:lessons.json" 2>/dev/null; then
+              git checkout "$wip" -- lessons.json
+              if ! git diff --cached --quiet; then
+                git commit -m "agent: save lessons [skip ci]"
+                git push origin "HEAD:$BRANCH"
+              fi
+            fi
             echo "Unfinished work pushed to agent/wip-${GITHUB_RUN_ID}" >> "$GITHUB_STEP_SUMMARY"
           fi
 

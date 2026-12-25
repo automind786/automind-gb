@@ -49,10 +49,11 @@ let tab = "chat", busy = false, runFilter = "all", auto = true, watch = load("wa
 
 const KINDS = {
   "Google Gemini": ["gemini", "https://generativelanguage.googleapis.com/v1beta", "gemini-3.8-flash"],
-  "OpenAI / compatible": ["openai", "https://api.openai.com/v1", ""],
+  "OpenAI / compatible": ["openai", "https://api.openai.com/v1", "gpt-6.2-sol"],
   "Anthropic Claude": ["anthropic", "https://api.anthropic.com/v1", "claude-sonnet-5-6"],
+  "DeepSeek": ["openai", "https://api.deepseek.com", "deepseek-flash"],
   "OpenRouter": ["openai", "https://openrouter.ai/api/v1", "openrouter/auto"],
-  "Groq": ["openai", "https://api.groq.com/openai/v1", ""],
+  "Groq": ["openai", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b"],
   "Custom base URL": ["openai", "", ""]
 };
 const ROLES = ["All-Rounder", "Planner / Architect", "Coder", "Reviewer / Fixer"];
@@ -149,6 +150,12 @@ async function call(api, prompt, ms = 90000) {
     Object.assign(headers, { "x-api-key": api.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" });
     body = { model: api.model, max_tokens: 4096, messages: [{ role: "user", content: prompt }] };
     pick = d => d.content?.map(c => c.text || "").join("");
+  } else if (api.kind === "openai" && new URL(base).hostname === "api.openai.com") {
+    // The official OpenAI endpoint uses Responses API for current reasoning models.
+    url = base + "/responses";
+    headers.Authorization = "Bearer " + api.key;
+    body = { model: api.model, input: prompt, max_output_tokens: 4096 };
+    pick = d => d.output_text || d.output?.flatMap(x => x.content || []).filter(x => x.type === "output_text" || x.type === "text").map(x => x.text || "").join("\n");
   } else {
     url = base + "/chat/completions";
     if (api.key) headers.Authorization = "Bearer " + api.key;
@@ -171,25 +178,78 @@ async function call(api, prompt, ms = 90000) {
   } finally { clearTimeout(timer); header(); }
 }
 const enabled = () => vault.apis.filter(a => a.on);
-async function route(prompt, role, notes) {
-  const rank = a => (health[a.id]?.c === "bad" ? 4 : health[a.id]?.c === "wait" ? 2 : 0) + (a.role === role ? 0 : 1);
-  for (const api of enabled().sort((a, b) => rank(a) - rank(b))) {
-    try { const text = await call(api, prompt); notes.push(`✓ ${role}: ${api.label}`); return text; }
-    catch { notes.push(`✗ ${api.label}: ${health[api.id].t}, agla API try kar raha hoon`); }
+const roleRank = (api, role) => {
+  const healthPenalty = health[api.id]?.c === "bad" ? 30 : health[api.id]?.c === "wait" ? 15 : 0;
+  const rolePenalty = api.role === role ? 0 : api.role === "All-Rounder" ? 2 : 6;
+  return healthPenalty + rolePenalty;
+};
+async function route(prompt, role, notes, exclude = []) {
+  const blocked = new Set(exclude);
+  const pool = enabled().filter(a => !blocked.has(a.id)).sort((a, b) => roleRank(a, role) - roleRank(b, role));
+  for (const api of pool) {
+    try {
+      const text = await call(api, prompt);
+      notes.push(`✓ ${role}: ${api.label} (${api.model})`);
+      return { text, api };
+    } catch {
+      notes.push(`✗ ${api.label}: ${health[api.id]?.t || "failed"}; next API try ho rahi hai`);
+    }
   }
-  throw new Error("Koi API kaam nahi kar rahi");
+  throw new Error(`Koi enabled API ${role} ke liye kaam nahi kar rahi`);
 }
 async function makeSpec(request, notes) {
-  if (form.mode === "repo" || !enabled().length) { notes.push("Request seedha repo agent ko bheji ja rahi hai."); return request; }
-  const brief = "You write specs for a coding agent that builds a static mobile web app (index.html, style.css, app.js, no CDN, works offline). Reply with a concise spec only, no code.\n\n";
+  const pool = enabled();
+  if (form.mode === "repo" || !pool.length) {
+    notes.push("Request seedha repo agent ko bheji ja rahi hai.");
+    return request;
+  }
+  const brief = "You write specs for a coding agent that builds a static mobile web app (index.html, style.css, app.js, no CDN, works offline). Reply with a concise, testable specification only, no source code. Keep all existing working features unless the request explicitly removes them.\n\n";
   try {
-    let spec = await route(brief + request, "Planner / Architect", notes);
-    if (form.mode === "team") {
-      spec = await route(`${brief}Add exact UI, data model and function behaviour to this plan.\nREQUEST:\n${request}\nPLAN:\n${spec}`, "Coder", notes);
-      spec = await route(`${brief}Review this spec for missing edge cases and contradictions. Return the corrected full spec.\nREQUEST:\n${request}\nSPEC:\n${spec}`, "Reviewer / Fixer", notes);
+    if (form.mode !== "team" || pool.length === 1) {
+      const result = await route(brief + request, "Planner / Architect", notes);
+      return result.text;
     }
+
+    // Stage 1: independent planners run concurrently. Each sees the same request.
+    const planners = [...pool].sort((a, b) => roleRank(a, "Planner / Architect") - roleRank(b, "Planner / Architect")).slice(0, 3);
+    notes.push(`🤝 Parallel planning: ${planners.map(a => a.label).join(", ")}`);
+    const planResults = await Promise.allSettled(planners.map(async api => ({ api, text: await call(api,
+      brief + "Act as an independent product architect. Produce a complete implementation plan with screens, user flows, data model, offline behaviour, accessibility, validation and acceptance tests. Do not assume another model will fill gaps.\n\nREQUEST:\n" + request) })));
+    const plans = planResults.filter(x => x.status === "fulfilled").map(x => x.value);
+    planResults.forEach((x, i) => { if (x.status === "rejected") notes.push(`✗ Planner ${planners[i].label}: ${String(x.reason?.message || x.reason).slice(0, 130)}`); });
+    if (!plans.length) throw new Error("Parallel planners mein se koi API successful nahi hui");
+    plans.forEach(x => notes.push(`✓ Planner: ${x.api.label}`));
+
+    // Stage 2: one writer/synthesizer merges plans; only one model owns the final spec.
+    const planPack = plans.map(x => `--- ${x.api.label} PLAN ---\n${x.text.slice(0, 12000)}`).join("\n\n");
+    const synthesisPrompt = `${brief}You are the lead implementer. Merge the independent plans into ONE precise, non-contradictory specification. Resolve conflicts explicitly, remove duplicate features, preserve existing app behaviour, and include acceptance tests. Do not write code.\n\nUSER REQUEST:\n${request}\n\nINDEPENDENT PLANS:\n${planPack}`;
+    // Planning calls have finished; one elected API now synthesizes all opinions.
+    const writer = await route(synthesisPrompt, "Coder", notes);
+    let spec = writer.text;
+
+    // Stage 3: separate reviewers check the merged spec concurrently. They never edit it.
+    let reviewers = pool.filter(a => a.id !== writer.api.id)
+      .sort((a, b) => roleRank(a, "Reviewer / Fixer") - roleRank(b, "Reviewer / Fixer"))
+      .slice(0, 2);
+    if (!reviewers.length) reviewers = [writer.api];
+    notes.push(`🔎 Parallel review: ${reviewers.map(a => a.label).join(", ")}`);
+    const reviewPrompt = `${brief}Independently audit this implementation spec for missing requirements, contradictions, unsafe assumptions, offline/mobile edge cases and test gaps. Return only actionable findings with suggested corrections; do not rewrite the whole spec. If it is sound, say PASS.\n\nUSER REQUEST:\n${request}\n\nSPEC:\n${spec}`;
+    const reviewResults = await Promise.allSettled(reviewers.map(async api => ({ api, text: await call(api, reviewPrompt) })));
+    const reviews = reviewResults.filter(x => x.status === "fulfilled").map(x => x.value);
+    reviewResults.forEach((x, i) => { if (x.status === "rejected") notes.push(`✗ Reviewer ${reviewers[i].label}: ${String(x.reason?.message || x.reason).slice(0, 130)}`); });
+    reviews.forEach(x => notes.push(`✓ Reviewer: ${x.api.label}`));
+    if (reviews.length) {
+      const findings = reviews.map(x => `--- ${x.api.label} REVIEW ---\n${x.text.slice(0, 6000)}`).join("\n\n");
+      const finalPrompt = `${brief}Apply only reviewer findings that are supported by the request and current specification. Resolve disagreements conservatively. Return the final complete specification, no code.\n\nREQUEST:\n${request}\n\nCURRENT SPEC:\n${spec}\n\nINDEPENDENT REVIEWS:\n${findings}`;
+      const final = await route(finalPrompt, "Coder", notes, [writer.api.id]);
+      spec = final.text;
+    }
+    notes.push(`✅ Team result: ${plans.length} planner(s), ${reviews.length} reviewer(s), one final spec owner.`);
     return spec;
-  } catch (e) { notes.push(e.message + ". Original request bhej raha hoon."); return request; }
+  } catch (e) {
+    notes.push(`Team mode fallback: ${e.message}. Original request repo agent ko bheja ja raha hai.`);
+    return request;
+  }
 }
 
 // ---------- chat and build ----------
@@ -367,6 +427,7 @@ const VIEWS = {
       h("input", { placeholder: "App name", value: form.app, maxLength: 40, oninput: e => { form.app = e.target.value; store("form", form); } }),
       choices("target", [["both", "Web + APK"], ["web", "Web only"], ["apk", "APK only"]]),
       choices("mode", [["auto", "Auto-failover"], ["team", "API team"], ["repo", "Repo agent only"]]),
+      h("div", { className: "mute" }, form.mode === "team" ? "Team mode: max 3 APIs parallel plan banayengi, ek API final spec synthesize karegi, aur max 2 independent reviewers parallel cross-check karenge. Is mode mein API calls zyada lag sakti hain." : form.mode === "auto" ? "Auto mode: selected role ke liye best available API try hogi; fail hone par next API fallback hogi." : "Repo Agent mode: dashboard AI planning skip karke request seedha GitHub agent ko bhejega."),
       input, btn("Send and build", async () => { const t = input.value; if (vault.token && !busy) { input.value = ""; store("draft", ""); } await send(t); }, "go"));
     return root;
   },

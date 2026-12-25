@@ -20,15 +20,64 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Propose an improvement
+      - name: Propose a focused agent improvement
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CUSTOM_AI_API_KEY: ${{ secrets.CUSTOM_AI_API_KEY }}
+          CUSTOM_AI_BASE_URL: ${{ vars.CUSTOM_AI_BASE_URL }}
+          CUSTOM_AI_MODEL: ${{ vars.CUSTOM_AI_MODEL }}
+          CUSTOM_AI_PLANNER_MODEL: ${{ vars.CUSTOM_AI_PLANNER_MODEL }}
+          CUSTOM_AI_CODER_MODEL: ${{ vars.CUSTOM_AI_CODER_MODEL }}
+          CUSTOM_AI_REVIEW_MODEL: ${{ vars.CUSTOM_AI_REVIEW_MODEL }}
+          CUSTOM_AI_REVIEWER_MODEL: ${{ vars.CUSTOM_AI_REVIEWER_MODEL }}
+          CUSTOM_AI_FAST_MODEL: ${{ vars.CUSTOM_AI_FAST_MODEL }}
+          OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
+          ANTHROPIC_BASE_URL: ${{ vars.ANTHROPIC_BASE_URL }}
+          DEEPSEEK_BASE_URL: ${{ vars.DEEPSEEK_BASE_URL }}
+          OPENROUTER_BASE_URL: ${{ vars.OPENROUTER_BASE_URL }}
+          GROQ_BASE_URL: ${{ vars.GROQ_BASE_URL }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GEMINI_PLANNER_MODEL: ${{ vars.GEMINI_PLANNER_MODEL }}
+          GEMINI_CODER_MODEL: ${{ vars.GEMINI_CODER_MODEL }}
+          GEMINI_REVIEW_MODEL: ${{ vars.GEMINI_REVIEW_MODEL }}
+          GEMINI_FAST_MODEL: ${{ vars.GEMINI_FAST_MODEL }}
           GEMINI_FALLBACK_MODEL: ${{ vars.GEMINI_FALLBACK_MODEL }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          OPENAI_CODER_MODEL: ${{ vars.OPENAI_CODER_MODEL }}
+          OPENAI_REVIEW_MODEL: ${{ vars.OPENAI_REVIEW_MODEL }}
+          OPENAI_FAST_MODEL: ${{ vars.OPENAI_FAST_MODEL }}
+          OPENAI_PLANNER_MODEL: ${{ vars.OPENAI_PLANNER_MODEL }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          ANTHROPIC_CODER_MODEL: ${{ vars.ANTHROPIC_CODER_MODEL }}
+          ANTHROPIC_REVIEW_MODEL: ${{ vars.ANTHROPIC_REVIEW_MODEL }}
+          ANTHROPIC_FAST_MODEL: ${{ vars.ANTHROPIC_FAST_MODEL }}
+          ANTHROPIC_PLANNER_MODEL: ${{ vars.ANTHROPIC_PLANNER_MODEL }}
+          DEEPSEEK_MODEL: ${{ vars.DEEPSEEK_MODEL }}
+          DEEPSEEK_CODER_MODEL: ${{ vars.DEEPSEEK_CODER_MODEL }}
+          DEEPSEEK_REVIEW_MODEL: ${{ vars.DEEPSEEK_REVIEW_MODEL }}
+          DEEPSEEK_FAST_MODEL: ${{ vars.DEEPSEEK_FAST_MODEL }}
+          DEEPSEEK_PLANNER_MODEL: ${{ vars.DEEPSEEK_PLANNER_MODEL }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+          OPENROUTER_CODER_MODEL: ${{ vars.OPENROUTER_CODER_MODEL }}
+          OPENROUTER_REVIEW_MODEL: ${{ vars.OPENROUTER_REVIEW_MODEL }}
+          OPENROUTER_FAST_MODEL: ${{ vars.OPENROUTER_FAST_MODEL }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+          GROQ_PLANNER_MODEL: ${{ vars.GROQ_PLANNER_MODEL }}
+          GROQ_CODER_MODEL: ${{ vars.GROQ_CODER_MODEL }}
+          GROQ_REVIEW_MODEL: ${{ vars.GROQ_REVIEW_MODEL }}
+          GROQ_FAST_MODEL: ${{ vars.GROQ_FAST_MODEL }}
+          AI_TEAM_SIZE: "2"
+          AI_REVIEWERS: "1"
+          MAX_API_CALLS: "30"
         run: python -u self_update.py
       - id: check
         run: |
@@ -47,9 +96,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - run: pip install -r requirements.txt
       - uses: actions/download-artifact@v8
         with:
           name: candidate
@@ -68,11 +118,13 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v8
         with:
           name: candidate
           path: ${{ runner.temp }}/candidate
-      - name: Push to a review branch
+      - name: Push proposal to a review branch
         env:
           BASE: ${{ github.ref_name }}
         run: |

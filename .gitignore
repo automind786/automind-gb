@@ -1,0 +1,32 @@
+# Python and agent outputs
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+agent_out/
+
+# Web and generated build output
+node_modules/
+dist/
+build/
+apkbuild/
+.gradle/
+.godot/
+
+# Local secrets and signing material
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.pfx
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
